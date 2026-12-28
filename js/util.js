@@ -23,6 +23,20 @@ export function valor(texto) {
   return +s || 0;
 }
 
+/**
+ * Separa o horário escrito junto com o nome.
+ * "Trabalho 08:00 até às 17:00" vira { t: 'Trabalho', hora: '08:00', fim: '17:00' }.
+ */
+export function lerHorario(texto) {
+  const H = '([01]?\\d|2[0-3])(?::([0-5]\\d)|\\s?h\\s?([0-5]\\d)?)', f = (h, a, b) => h.padStart(2, '0') + ':' + (a || b || '00');
+  const m = texto.match(new RegExp('(?:^|\\s)(?:(?:das|de|às|as|a partir das)\\s+)?' + H + '(?:\\s*(?:até|ate|às|as|a|-|–)(?:\\s+(?:às|as|a))?\\s*' + H + ')?(?![\\d:])', 'i'));
+  if (!m) return { t: texto.trim(), hora: '', fim: '' };
+  const t = (texto.slice(0, m.index) + ' ' + texto.slice(m.index + m[0].length)).replace(/\s+/g, ' ').replace(/^[\s,:-]+|[\s,:-]+$/g, '');
+  return { t: t || texto.trim(), hora: f(m[1], m[2], m[3]), fim: m[4] ? f(m[4], m[5], m[6]) : '' };
+}
+export const minutos = h => +h.slice(0, 2) * 60 + +h.slice(3, 5);
+export const relogio = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+
 let espera;
 export function aviso(texto) {
   const t = $('toast');

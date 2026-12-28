@@ -3,7 +3,7 @@
 // o app lê a versão mais nova do arquivo e aplica só as operações pendentes,
 // então dois celulares podem usar ao mesmo tempo sem apagar o que o outro fez.
 
-export const ARQUIVOS = ['config', 'metas', 'registros', 'diario', 'meses', 'avulsos', 'tarefas', 'agenda'];
+export const ARQUIVOS = ['config', 'metas', 'registros', 'diario', 'meses', 'avulsos', 'tarefas', 'agenda', 'preparo'];
 const API = 'https://api.github.com';
 const CHAVE_ACESSO = 'nosso-ano:acesso', CHAVE_COPIA = 'nosso-ano:copia', CHAVE_FILA = 'nosso-ano:fila';
 

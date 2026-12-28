@@ -35,8 +35,9 @@ Cada arquivo é um objeto `{ id: registro }`, exceto `config.json`, que também 
 - `registros`: id `<meta>_<AAAA-MM-DD>`; metas do mês usam o dia 01. Metas do ano e notas usam id aleatório
 - `diario`: id `<pessoa>_<AAAA-MM-DD>`
 - `meses`: id `AAAA-MM`, com `entradas` e `contas` (`n` nome, `v` valor, `on` conta no total)
-- `tarefas`: coisas adicionadas por eles: `owner`, `quando` (`AAAA-MM-DD` no dia ou `AAAA-MM` no mês), `t` título, `det`, `hora`, `ok`
-- `agenda`: compromissos do Google, só leitura no app. Quem grava é `.github/workflows/agenda.yml` do repositório de dados, a partir dos endereços iCal secretos
+- `tarefas`: o que eles adicionam: `owner`, `quando` (primeiro dia, ou `AAAA-MM` se for sem dia certo), `t` título, `det`, `hora`, `fim`, `rep` ('' uma vez, dia, semana, mes), `ate` (último dia), `dias` (da semana), `fora` (dias tirados), `ok`. As que se repetem marcam o feito em `registros`, com id `<tarefa>_<dia>`
+- `preparo`: id `<pessoa>_<dia>` com `foco` (3 prioridades) e `ok`; id `lista_<pessoa>` com `itens`
+- `agenda`: compromissos do Google, só leitura no app. Quem grava é `.github/workflows/agenda.yml` do repositório de dados, a partir dos endereços iCal secretos. No sentido contrário, `enviar.yml` manda `tarefas` e hábitos com horário para a Google Agenda de cada um
 - `avulsos`: `n`, `v`, `who`, `cat`, `pg`, `date`
 
 Para salvar, chame sempre `salvar(arquivo, id, registro)`; `null` apaga. Não grave o arquivo inteiro de outro jeito, porque isso pode apagar o que o outro celular fez.

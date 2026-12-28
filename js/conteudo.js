@@ -74,6 +74,12 @@ export function guia(meta, dia, jaFeito) {
   return { resumo: '', passos: [] };
 }
 
+// Lista inicial de "Preparar o dia". Cada pessoa pode mudar a sua.
+export const PREPARO = {
+  pessoa: ['Separar roupa e bolsa', 'Deixar a comida pronta', 'Conferir o horário da condução', 'Carregar o celular'],
+  casal: ['Combinar os horários', 'Decidir o jantar', 'Ver quem resolve o que está pendente']
+};
+
 // [título, detalhe, 'dia' ou 'mes']
 export const SUGESTOES = {
   'Fé': [

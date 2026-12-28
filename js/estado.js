@@ -1,17 +1,17 @@
 // O que está na tela, os dados carregados e as contas feitas com eles.
 import * as gh from './github.js';
-import { data, hoje, iso, soma, num, MES } from './util.js';
-import { guia } from './conteudo.js';
+import { data, hoje, iso, soma, num, MES, minutos, relogio } from './util.js';
+import { guia, PREPARO } from './conteudo.js';
 
 export const ui = { quem: 'casal', tela: 'dia', dia: hoje(), rascunho: null, pop: '', esperando: false };
 try { ui.quem = localStorage.getItem('nosso-ano:quem') || 'casal'; } catch { /* sem armazenamento */ }
 
-export let metas = [], registros = {}, diario = {}, meses = {}, avulsos = [], tarefas = [], agenda = [], config = {};
+export let metas = [], registros = {}, diario = {}, meses = {}, avulsos = [], tarefas = [], agenda = [], preparo = {}, config = {};
 const lista = o => Object.entries(o).map(([id, d]) => ({ ...d, id }));
 
 export function carregar() {
   config = gh.ver('config'); metas = lista(gh.ver('metas')); registros = gh.ver('registros');
-  diario = gh.ver('diario'); meses = gh.ver('meses'); avulsos = lista(gh.ver('avulsos')); tarefas = lista(gh.ver('tarefas')); agenda = lista(gh.ver('agenda'));
+  diario = gh.ver('diario'); meses = gh.ver('meses'); avulsos = lista(gh.ver('avulsos')); tarefas = lista(gh.ver('tarefas')); agenda = lista(gh.ver('agenda')); preparo = gh.ver('preparo');
   if (!pessoas()[ui.quem]) ui.quem = 'casal';
 }
 
@@ -32,9 +32,41 @@ const doAno = m => Object.entries(registros).filter(([, r]) => r.item === m.id &
 export const total = m => (m.start && ano() === +inicio().slice(0, 4) ? m.start : 0) + soma(doAno(m).filter(r => !r.kind), r => r.value);
 export const ultimo = m => doAno(m).filter(r => !r.kind).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
 
-/** Coisas avulsas de alguém, em um dia (AAAA-MM-DD) ou em um mês (AAAA-MM). */
-export const tarefasDe = (quem, quando) => tarefas.filter(t => t.owner === quem && t.quando === quando)
+/** Diz se uma tarefa acontece no dia. rep: '' (uma vez), 'dia', 'semana' (com dias) ou 'mes'. */
+export function ocorre(t, d) {
+  if (t.quando.length === 7 || d < t.quando || t.fora?.includes(d)) return false;
+  if (!t.rep) return d === t.quando;
+  if (t.ate && d > t.ate) return false;
+  if (t.rep === 'semana') return !!t.dias?.includes(data(d).getDay());
+  if (t.rep === 'mes') return d.slice(8) === t.quando.slice(8);
+  return true;
+}
+/** Tarefas de alguém em um dia (AAAA-MM-DD), ou sem dia certo em um mês (AAAA-MM). */
+export const tarefasDe = (quem, quando) => tarefas.filter(t => t.owner === quem && (quando.length === 7 ? t.quando === quando : ocorre(t, quando)))
   .sort((a, b) => (a.hora || '99') < (b.hora || '99') ? -1 : (a.hora || '99') > (b.hora || '99') ? 1 : (a.at || 0) - (b.at || 0));
+// As que se repetem guardam um registro por dia; as de uma vez guardam na própria tarefa.
+export const feitaEm = (t, d) => (t.rep ? !!registros[t.id + '_' + d] : !!t.ok);
+
+/** Tudo que tem horário no dia, em ordem: Google, tarefas e hábitos. Cada um vê também o que é do casal. */
+export function horarios(quem, d) {
+  const donos = quem === 'casal' ? Object.keys(pessoas()) : [quem, 'casal'], l = [];
+  for (const a of agenda) if (a.quando === d && donos.includes(a.owner)) l.push({ tipo: 'google', hora: a.hora, fim: a.fim, t: a.t, owner: a.owner, x: a });
+  for (const o of donos) for (const t of tarefasDe(o, d)) if (t.hora) l.push({ tipo: 'tarefa', hora: t.hora, fim: t.fim, t: t.t, owner: o, x: t });
+  for (const m of metas) if (m.hora && donos.includes(m.owner) && previsto(m, d)) l.push({ tipo: 'meta', hora: m.hora, fim: m.fim, t: m.title, owner: m.owner, x: m });
+  return l.sort((a, b) => (a.hora || '00') < (b.hora || '00') ? -1 : (a.hora || '00') > (b.hora || '00') ? 1 : 0);
+}
+const faixa = e => { const a = minutos(e.hora), b = e.fim ? minutos(e.fim) : a + 60; return [a, b <= a ? 1440 : b]; };
+/** Espaços livres de pelo menos 1 hora, entre 6h e 22h30. */
+export function livres(quem, d) {
+  let p = 360; const l = [];
+  for (const [a, b] of horarios(quem, d).filter(e => e.hora).map(faixa).sort((x, y) => x[0] - y[0])) { if (a - p >= 60) l.push([p, Math.min(a, 1350)]); p = Math.max(p, b); }
+  if (1350 - p >= 60) l.push([p, 1350]);
+  return l.map(([a, b]) => relogio(a) + ' às ' + relogio(b));
+}
+/** O que já está marcado no mesmo horário. */
+export const choque = (quem, d, nova, id) => horarios(quem, d).filter(e => e.hora && e.x.id !== id).find(e => { const [a, b] = faixa(e), [c, f] = faixa(nova); return a < f && c < b; });
+
+export const itensPreparo = quem => preparo['lista_' + quem]?.itens || PREPARO[quem === 'casal' ? 'casal' : 'pessoa'];
 
 /** Compromissos da agenda do Google em um dia ou mês. O casal vê os dois. */
 export const agendaDe = (quem, quando) => agenda.filter(a => (quem === 'casal' || a.owner === quem) && a.quando.startsWith(quando))

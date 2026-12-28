@@ -1,10 +1,10 @@
 // Liga tudo: desenha a tela, trata toques e formulários e inicia a sincronização.
-import { $, esc, uid, hoje, valor, num, brl, aviso } from './util.js';
+import { $, esc, uid, hoje, valor, num, brl, aviso, lerHorario } from './util.js';
 import * as gh from './github.js';
-import { ui, carregar, registros, diario, meses, tarefas, pessoas, cor, inicio, ano, mesGastos, metaPorId, feito, ultimo, titulo, andar } from './estado.js';
+import { ui, carregar, registros, diario, meses, tarefas, preparo, pessoas, cor, inicio, ano, mesGastos, metaPorId, feito, ultimo, titulo, andar } from './estado.js';
 import { TELAS, ic } from './telas.js';
 import { SUGESTOES } from './conteudo.js';
-import { ajustes, formTarefa, salvarTarefa, virarHabito, sugestoes, formMeta, salvarMeta, formConta, salvarConta, fechar } from './ajustes.js';
+import { ajustes, formTarefa, salvarTarefa, mostrarCampos, formPreparo, sugestoes, formMeta, salvarMeta, formConta, salvarConta, fechar } from './ajustes.js';
 
 const ABAS = {
   dia: ['Dia', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4'],
@@ -56,21 +56,21 @@ const ACOES = {
   tog(b) { const m = metaPorId(b.i), v = feito(m, b.d); if (m.input === 'valor' && !v) return aviso('Digite o valor na tela desta meta.'); ui.pop = m.id; marcar(m, b.d, v ? 0 : 1); },
   zerar(b) { marcar(metaPorId(b.i), b.d, 0); },
   ir(b) { const c = $('c-' + b.i); if (c) $('feed').scrollTo({ top: c.offsetTop - $('feed').offsetTop, behavior: 'smooth' }); },
-  tok(b) { const { id, ...t } = tarefas.find(x => x.id === b.i); gh.salvar('tarefas', id, { ...t, ok: !t.ok }); },
-  ted(b) { formTarefa(b.i); },
+  tok(b) {
+    const { id, ...t } = tarefas.find(x => x.id === b.i);
+    if (!t.rep) return gh.salvar('tarefas', id, { ...t, ok: !t.ok });
+    const k = id + '_' + b.d;
+    gh.salvar('registros', k, registros[k] ? null : { item: id, owner: t.owner, date: b.d, value: 1 });
+  },
+  ted(b) { formTarefa(tarefas.find(x => x.id === b.i), b.d); },
   tdel(b, el) { if (confirmar(el, 'Toque de novo para apagar')) { gh.salvar('tarefas', b.i, null); fechar(); } },
-  repetir(b) {
-    const t = tarefas.find(x => x.id === b.i), mes = t.quando.length === 7;
-    virarHabito({ ...t, mes, de: mes ? t.quando + '-01' : t.quando });
-    gh.salvar('tarefas', b.i, null); fechar(); aviso(mes ? 'Agora aparece todo mês' : 'Agora aparece todo dia');
-  },
+  tfora(b) { const { id, ...t } = tarefas.find(x => x.id === b.i); gh.salvar('tarefas', id, { ...t, fora: [...(t.fora || []), b.d] }); fechar(); aviso('Tirado deste dia'); },
   sugestoes(b) { sugestoes(b.q); },
-  sug(b) {
-    const [t, det] = SUGESTOES[b.g][+b.n], mes = b.q.length === 7;
-    if (b.r) virarHabito({ t, det, owner: ui.quem, mes, de: mes ? b.q + '-01' : b.q });
-    else gh.salvar('tarefas', 't-' + uid(), { owner: ui.quem, quando: b.q, t, det, ok: false, at: Date.now() });
-    const y = $('ebody').scrollTop; sugestoes(b.q); $('ebody').scrollTop = y; aviso('Adicionado');
-  },
+  sug(b) { const [t, det] = SUGESTOES[b.g][+b.n]; formTarefa({ t, det, owner: ui.quem, quando: b.q }, b.q); },
+  pok(b) { const k = ui.quem + '_' + b.d, p = preparo[k] || {}; gh.salvar('preparo', k, { ...p, owner: ui.quem, date: b.d, ok: { ...p.ok, [b.t]: !p.ok?.[b.t] } }); },
+  plista() { formPreparo(); },
+  amanha() { guardarNota(); andar(1); desenhar(false); ACOES.irPara('preparar'); },
+  irPara(id) { const c = $(id); if (c) $('feed').scrollTop = c.offsetTop - $('feed').offsetTop; },
   more(b) { const m = metaPorId(b.i); marcar(m, b.d, feito(m, b.d) + 1); },
   less(b) { const m = metaPorId(b.i), v = feito(m, b.d); if (v) marcar(m, b.d, v - 1); },
   add1(b) { const m = metaPorId(b.i); gh.salvar('registros', m.id + '_' + uid(), { item: m.id, owner: m.owner, date: dataNoAno(), value: 1, at: Date.now() }); aviso('Registrado'); },
@@ -95,13 +95,15 @@ const FORMS = {
   itf: f => salvarMeta(f.dataset.i),
   mf: () => salvarConta(false),
   tf: f => salvarTarefa(f.dataset.i),
+  pf() {
+    const itens = [...new Set($('pf-l').value.split('\n').map(x => x.trim()).filter(Boolean))].slice(0, 12);
+    gh.salvar('preparo', 'lista_' + ui.quem, itens.length ? { owner: ui.quem, itens } : null); fechar(); aviso('Lista salva');
+  },
   novo(f) {
-    const c = f.querySelector('input'), t = c.value.trim();
-    if (!t) return aviso('Escreva o que quer adicionar.');
-    // "19:30 Mercado" já guarda o horário.
-    const h = f.dataset.q.length === 10 && t.match(/^([01]?\d|2[0-3])[:h]([0-5]\d)\s+(.+)/);
+    const c = f.querySelector('input'), h = lerHorario(c.value);
     c.value = ''; c.blur();
-    gh.salvar('tarefas', 't-' + uid(), { owner: ui.quem, quando: f.dataset.q, t: h ? h[3] : t, hora: h ? h[1].padStart(2, '0') + ':' + h[2] : '', ok: false, at: Date.now() });
+    formTarefa({ ...h, owner: ui.quem, quando: f.dataset.q }, f.dataset.q);
+    if (!h.t) $('tf-t').focus();
   },
   money(f) { const v = valor(f.querySelector('input').value); document.activeElement.blur(); marcar(metaPorId(f.dataset.i), f.dataset.d, v); aviso(v ? 'Salvo: R$ ' + num(v) : 'Valor apagado'); },
   grade(f) {
@@ -128,6 +130,13 @@ const FORMS = {
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; (FORMS[f.dataset.f] || FORMS[f.id])(f); });
 
 const feed = $('feed');
+document.addEventListener('change', e => {
+  if (e.target.id === 'tf-r') return mostrarCampos();
+  const { foco, d } = e.target.dataset;
+  if (foco === undefined) return;
+  const k = ui.quem + '_' + d, p = preparo[k] || {}, l = [0, 1, 2].map(n => (n === +foco ? e.target.value.trim() : p.foco?.[n] || ''));
+  gh.salvar('preparo', k, { ...p, owner: ui.quem, date: d, foco: l });
+});
 feed.addEventListener('input', e => {
   if (e.target.id !== 'note') return;
   const { w, d } = e.target.dataset;

@@ -1,7 +1,7 @@
 // Tela de ajustes e formulários de metas, contas e entradas.
-import { $, esc, uid, hoje, valor, aviso, MES, SEM } from './util.js';
+import { $, esc, uid, hoje, data, iso, valor, aviso, MES, SEM } from './util.js';
 import { SUGESTOES } from './conteudo.js';
-import { metas, meses, tarefas, config, pessoas, inicio, minhas, metaPorId, mesGastos, ui } from './estado.js';
+import { metas, meses, tarefas, config, pessoas, inicio, minhas, metaPorId, mesGastos, ocorre, choque, itensPreparo, ui } from './estado.js';
 import { salvar, pendentes } from './github.js';
 
 const FREQ = { dia: 'Todo dia ou em dias da semana', mes: 'Uma vez por mês', ano: 'Algumas vezes no ano' };
@@ -26,7 +26,7 @@ export function formMeta(m) {
     <label>Nome<input id="f-t" required maxlength="90" value="${esc(m.title)}"></label>
     <label>Como fazer<input id="f-h" maxlength="240" value="${esc(m.how)}"></label>
     <label>Passos, um por linha (opcional)<textarea id="f-p" rows="3" maxlength="600">${esc((m.passos || []).join('\n'))}</textarea></label>
-    <label>Horário (opcional)<input id="f-r" type="time" value="${esc(m.hora)}"></label>
+    <div class="dois"><label>Começa (opcional)<input id="f-r" type="time" value="${esc(m.hora)}"></label><label>Termina<input id="f-z" type="time" value="${esc(m.fim)}"></label></div>
     <label>De quem<select id="f-o">${opcoes(pessoas(), m.owner || ui.quem)}</select></label>
     <label>Quando<select id="f-f">${opcoes(FREQ, m.freq || 'dia')}</select></label>
     <label>Dias da semana (só para hábitos do dia)</label>
@@ -41,7 +41,7 @@ export function formMeta(m) {
 export function salvarMeta(id) {
   const { id: _, ...antes } = metaPorId(id) || {}, v = k => $(k)?.value.trim();
   const dias = [...document.querySelectorAll('#f-d [aria-pressed=true]')].map(b => +b.dataset.k);
-  const m = { ...antes, title: v('f-t'), how: v('f-h') || '', hora: v('f-r') || '', passos: v('f-p').split('\n').map(p => p.trim()).filter(Boolean), owner: v('f-o'), freq: v('f-f'), days: dias.length === 7 ? [] : dias, order: antes.order ?? metas.length + 1, from: antes.from || (hoje() > inicio() ? hoje() : inicio()) };
+  const m = { ...antes, title: v('f-t'), how: v('f-h') || '', hora: v('f-r') || '', fim: v('f-r') ? v('f-z') || '' : '', passos: v('f-p').split('\n').map(p => p.trim()).filter(Boolean), owner: v('f-o'), freq: v('f-f'), days: dias.length === 7 ? [] : dias, order: antes.order ?? metas.length + 1, from: antes.from || (hoje() > inicio() ? hoje() : inicio()) };
   if (antes.input !== 'notas') {
     m.input = v('f-n'); m.target = valor(v('f-a')); m.unit = v('f-u') || '';
     if (m.freq === 'ano' && !m.target) return aviso('Meta do ano precisa de um alvo.');
@@ -52,39 +52,68 @@ export function salvarMeta(id) {
   ajustes();
 }
 
-/** Editar uma coisa avulsa, do dia ou do mês. */
-export function formTarefa(id) {
-  const t = tarefas.find(x => x.id === id);
-  if (!t) return;
-  const mes = t.quando.length === 7;
-  abrir('Editar', `<form id="tf" data-i="${esc(id)}">
+const QUANDO = { uma: 'Só neste dia', periodo: 'De um dia até outro', dia: 'Todo dia', semana: 'Toda semana', mes: 'Todo mês, no mesmo dia', solto: 'Algum dia deste mês' };
+const tipoDe = t => (t.quando.length === 7 ? 'solto' : t.rep === 'dia' && t.ate ? 'periodo' : t.rep || 'uma');
+
+/** Tela que sobe ao adicionar ou editar: pergunta quando acontece, como em uma agenda. */
+export function formTarefa(t, dia) {
+  const tipo = t.tipo || tipoDe(t), de = t.quando.length === 7 ? (dia?.length === 10 ? dia : t.quando + '-01') : t.quando, dias = t.dias?.length ? t.dias : [data(de).getDay()];
+  abrir(t.id ? 'Editar' : 'Adicionar à agenda', `<form id="tf" data-i="${esc(t.id || '')}" data-tipo="${tipo}">
     <label>O que é<input id="tf-t" required maxlength="90" value="${esc(t.t)}"></label>
-    <label>Detalhes<textarea id="tf-d" rows="3" maxlength="600">${esc(t.det)}</textarea></label>
-    ${mes ? `<label>Mês<input id="tf-q" type="month" required value="${esc(t.quando)}"></label>` : `<label>Dia<input id="tf-q" type="date" required value="${esc(t.quando)}"></label><label>Horário (opcional)<input id="tf-h" type="time" value="${esc(t.hora)}"></label>`}
+    <label>Quando acontece<select id="tf-r">${opcoes(QUANDO, tipo)}</select></label>
+    <div class="dois"><label data-so="uma periodo dia semana mes"><span id="tf-rot">Dia</span><input id="tf-q" type="date" value="${esc(de)}"></label><label data-so="periodo dia semana mes"><span id="tf-rat">Até</span><input id="tf-a" type="date" value="${esc(t.ate)}"></label></div>
+    <label data-so="solto">Mês<input id="tf-m" type="month" value="${esc(de.slice(0, 7))}"></label>
+    <div data-so="semana" class="chips" id="tf-d">${SEM.map((n, k) => `<button type="button" data-a="chip" data-k="${k}" aria-pressed="${dias.includes(k)}">${n.slice(0, 3)}</button>`).join('')}</div>
+    <div class="dois" data-so="uma periodo dia semana mes"><label>Começa<input id="tf-h" type="time" value="${esc(t.hora)}"></label><label>Termina<input id="tf-z" type="time" value="${esc(t.fim)}"></label></div>
+    <p class="dica" data-so="uma periodo dia semana mes">Sem horário, fica como dia todo na agenda.</p>
     <label>De quem<select id="tf-o">${opcoes(pessoas(), t.owner)}</select></label>
-    <p style="margin-top:20px;display:flex;gap:8px;flex-wrap:wrap"><button class="go">Salvar</button><button type="button" data-a="repetir" data-i="${esc(id)}">Repetir sempre</button><button type="button" data-a="tdel" data-i="${esc(id)}">Apagar</button></p></form>`);
+    <label>Detalhes ou local (opcional)<textarea id="tf-x" rows="2" maxlength="600">${esc(t.det)}</textarea></label>
+    <p class="acoes"><button class="go">Salvar</button>${t.id ? `${t.rep ? `<button type="button" data-a="tfora" data-i="${esc(t.id)}" data-d="${esc(dia)}">Tirar só deste dia</button>` : ''}<button type="button" data-a="tdel" data-i="${esc(t.id)}">${t.rep ? 'Apagar todos' : 'Apagar'}</button>` : '<button type="button" data-a="close">Cancelar</button>'}</p></form>`);
+  mostrarCampos();
+}
+/** Mostra só os campos do tipo de repetição escolhido. */
+export function mostrarCampos() {
+  const tipo = $('tf-r').value;
+  document.querySelectorAll('#tf [data-so]').forEach(e => (e.hidden = !e.dataset.so.split(' ').includes(tipo)));
+  $('tf-rot').textContent = tipo === 'uma' ? 'Dia' : 'De';
+  $('tf-rat').textContent = tipo === 'periodo' ? 'Até' : 'Até (opcional)';
 }
 
 export function salvarTarefa(id) {
-  const { id: _, ...t } = tarefas.find(x => x.id === id), v = k => $(k)?.value.trim() || '', q = v('tf-q');
-  if (!/^\d{4}-\d\d(-\d\d)?$/.test(q)) return aviso('Escolha a data.');
-  salvar('tarefas', id, { ...t, t: v('tf-t'), det: v('tf-d'), hora: v('tf-h'), owner: v('tf-o'), quando: q });
+  const v = k => $(k).value.trim(), tipo = v('tf-r'), { id: _, ...antes } = tarefas.find(x => x.id === id) || { ok: false, at: Date.now() };
+  const t = { ...antes, t: v('tf-t'), det: v('tf-x'), owner: v('tf-o'), quando: tipo === 'solto' ? v('tf-m') : v('tf-q'), hora: '', fim: '', rep: '', ate: '', dias: [] };
+  if (!/^\d{4}-\d\d(-\d\d)?$/.test(t.quando)) return aviso('Escolha a data.');
+  if (tipo !== 'solto') { t.hora = v('tf-h'); t.fim = t.hora ? v('tf-z') : ''; if (!t.hora && v('tf-z')) return aviso('Informe também a hora em que começa.'); if (t.fim === t.hora) t.fim = ''; }
+  if (tipo !== 'uma' && tipo !== 'solto') { t.rep = tipo === 'periodo' ? 'dia' : tipo; t.ate = v('tf-a'); }
+  if (tipo === 'periodo' && !t.ate) return aviso('Escolha até que dia vai.');
+  if (t.ate && t.ate < t.quando) return aviso('O último dia vem antes do primeiro.');
+  if (tipo === 'periodo' && t.ate === t.quando) { t.rep = ''; t.ate = ''; }
+  if (tipo === 'semana') {
+    t.dias = [...document.querySelectorAll('#tf-d [aria-pressed=true]')].map(b => +b.dataset.k);
+    if (!t.dias.length) return aviso('Escolha pelo menos um dia da semana.');
+    // A primeira vez precisa cair em um dos dias escolhidos.
+    const d = data(t.quando); while (!t.dias.includes(d.getDay())) d.setDate(d.getDate() + 1); t.quando = iso(d);
+    if (t.ate && t.ate < t.quando) return aviso('Nenhum desses dias cai no período.');
+  }
+  if (!t.rep) delete t.fora;
+  const bate = t.hora && choque(t.owner, t.quando, t, id);
+  salvar('tarefas', id || 't-' + uid(), t);
   fechar();
-  aviso('Salvo');
+  aviso(bate ? 'Salvo. No mesmo horário já tem: ' + bate.t : 'Salvo na agenda');
 }
 
-/** Transforma uma coisa avulsa ou uma sugestão em hábito do dia ou item de todo mês. */
-export function virarHabito({ t, det = '', hora = '', owner, mes, de }) {
-  salvar('metas', 'm-' + uid(), { owner, title: t, how: det, hora, passos: [], freq: mes ? 'mes' : 'dia', days: [], input: 'check', target: 0, unit: '', order: metas.length + 1, from: de });
+/** Lista de "Preparar o dia" de cada pessoa, um item por linha. */
+export function formPreparo() {
+  abrir('Lista de preparo', `<form id="pf"><label>Um item por linha<textarea id="pf-l" rows="8" maxlength="900">${esc(itensPreparo(ui.quem).join('\n'))}</textarea></label><p class="acoes"><button class="go">Salvar</button><button type="button" data-a="close">Cancelar</button></p></form>`);
 }
 
 export function sugestoes(quando) {
   const mes = quando.length === 7, quem = ui.quem;
   const areas = config.areas?.[quem] || Object.keys(SUGESTOES);
-  const tem = t => metas.some(m => m.owner === quem && m.title === t) || tarefas.some(x => x.owner === quem && x.quando === quando && x.t === t);
-  abrir('Sugestões', `<p>Para ${esc(pessoas()[quem])}. Adicione só ${mes ? 'neste mês' : 'neste dia'} ou deixe repetir.</p>${areas.filter(a => SUGESTOES[a]).map(a => {
+  const tem = t => metas.some(m => m.owner === quem && m.title === t) || tarefas.some(x => x.owner === quem && x.t === t && (mes ? x.quando.slice(0, 7) === quando : ocorre(x, quando)));
+  abrir('Sugestões', `<p>Para ${esc(pessoas()[quem])}. Ao adicionar, você escolhe quando acontece.</p>${areas.filter(a => SUGESTOES[a]).map(a => {
     const l = SUGESTOES[a].map((s, n) => [s, n]).filter(([s]) => (s[2] === 'mes') === mes);
-    return l.length ? `<h3>${esc(a)}</h3>${l.map(([s, n]) => `<div class="sug"><p><b>${esc(s[0])}</b><br>${esc(s[1])}</p>${tem(s[0]) ? '<p>Já adicionado</p>' : `<p class="chips"><button data-a="sug" data-g="${esc(a)}" data-n="${n}" data-q="${quando}">${mes ? 'Só este mês' : 'Só este dia'}</button><button data-a="sug" data-g="${esc(a)}" data-n="${n}" data-q="${quando}" data-r="1">${mes ? 'Todo mês' : 'Todo dia'}</button></p>`}</div>`).join('')}` : '';
+    return l.length ? `<h3>${esc(a)}</h3>${l.map(([s, n]) => `<div class="sug"><p><b>${esc(s[0])}</b><br>${esc(s[1])}</p>${tem(s[0]) ? '<p>Já adicionado</p>' : `<p class="chips"><button data-a="sug" data-g="${esc(a)}" data-n="${n}" data-q="${quando}">Adicionar</button></p>`}</div>`).join('')}` : '';
   }).join('')}`);
 }
 
