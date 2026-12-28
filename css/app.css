@@ -91,3 +91,12 @@ textarea::placeholder,input::placeholder{color:inherit;opacity:.7}
 #toast{position:absolute;left:16px;right:16px;bottom:90px;z-index:9;background:#0e1f2f;color:#fff;border:1px solid #88abd2;border-radius:14px;padding:14px 16px;text-align:center}
 #login{z-index:8}#login label{display:block}#lmsg{min-height:24px;color:var(--neg);font-weight:500}
 .estado{font-size:14px;text-align:center;flex:none}
+
+/* Página de apresentação, para quem abre o endereço sem ter a chave */
+#home{position:absolute;inset:0;z-index:7;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:calc(env(safe-area-inset-top,0px) + 24px) 28px calc(env(safe-area-inset-bottom,0px) + 28px);color:#f8eef3;background:linear-gradient(#0e1f2f,#24425a 55%,#0c1f4a)}
+#home h1{font-size:clamp(40px,12vw,52px);line-height:1.05}
+#home p{font-size:18px;max-width:32ch}#home .menor{font-size:16px;opacity:.85}
+#home button{align-self:flex-start;margin-top:10px;min-height:50px;padding:0 24px;border-radius:99px;background:#f8eef3;color:#0c1f4a;font-weight:700}
+.pilulas{display:grid;width:min(58vw,230px);margin-bottom:14px}
+.pilulas i{height:clamp(46px,8.5vh,74px);border-radius:99px;margin-top:-20px;box-shadow:0 8px 18px rgba(0,0,0,.28)}
+.pilulas i:nth-child(1){background:#0c1f4a;margin-top:0}.pilulas i:nth-child(2){background:#c48fb8}.pilulas i:nth-child(3){background:#dfc8d4}.pilulas i:nth-child(4){background:#88abd2}.pilulas i:nth-child(5){background:#2b4f6a}.pilulas i:nth-child(6){background:#0e1f2f}

@@ -1,5 +1,5 @@
 // Deixa o app abrir sem internet. Busca a versão nova primeiro e usa a cópia se falhar.
-const CACHE = 'nosso-ano-v1';
+const CACHE = 'nosso-ano-v2';
 const ARQUIVOS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/ajustes.js', 'js/estado.js', 'js/github.js', 'js/telas.js', 'js/util.js', 'manifest.webmanifest', 'icones/icone-180.png', 'icones/icone-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('nosso-ano-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

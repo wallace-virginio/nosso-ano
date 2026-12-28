@@ -22,6 +22,8 @@ App "Nosso ano": metas, diário e gastos de um casal, usado em iPhones que podem
 | `js/app.js` | Toques, formulários, diário e início |
 | `js/util.js` | Datas, números e avisos |
 
+Sem chave salva no aparelho, o app mostra só a apresentação (`#home`) e, por ela, a entrada (`#login`). A apresentação não pode ter nomes nem valores.
+
 Os botões usam `data-a="nome"`, que chama `ACOES.nome` em `app.js`. Os formulários usam `data-f` ou `id`, em `FORMS`.
 
 ## Dados

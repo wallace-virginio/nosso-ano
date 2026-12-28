@@ -64,6 +64,8 @@ const ACOES = {
   delav(b, el) { if (confirmar(el, 'Confirmar')) gh.salvar('avulsos', b.i, null); },
   emoney(b) { formConta(b.t, b.n); },
   mdel(b, el) { if (confirmar(el, 'Toque de novo para apagar')) salvarConta(true); },
+  entrar() { $('login').hidden = false; },
+  voltar() { $('login').hidden = true; $('l-t').value = ''; $('lmsg').textContent = ''; },
   close() { fechar(); }, list() { ajustes(); }, new() { formMeta({}); }, ed(b) { formMeta(metaPorId(b.i)); },
   del(b, el) { if (confirmar(el, 'Toque de novo para apagar')) { gh.salvar('metas', b.i, null); ajustes(); } },
   chip(b, el) { el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') !== 'true'); },
@@ -92,7 +94,7 @@ const FORMS = {
   async lf() {
     const v = i => $(i).value.trim();
     $('lmsg').textContent = 'Conferindo...';
-    try { await gh.entrar(v('l-o'), v('l-r'), v('l-t')); $('l-t').value = ''; $('login').hidden = true; $('lmsg').textContent = ''; }
+    try { await gh.entrar(v('l-o'), v('l-r'), v('l-t')); $('l-t').value = ''; $('login').hidden = $('home').hidden = true; $('lmsg').textContent = ''; }
     catch (e) { $('lmsg').textContent = e.message; }
   }
 };
@@ -122,7 +124,8 @@ function pedirEntrada(motivo = '') {
   const dono = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '';
   if (!$('l-o').value) $('l-o').value = dono;
   $('lmsg').textContent = motivo;
-  $('login').hidden = false;
+  $('home').hidden = false;
+  $('login').hidden = !motivo; // com motivo (chave vencida), vai direto para a entrada
 }
 
 gh.iniciar(() => { carregar(); desenhar(); }, pedirEntrada);
