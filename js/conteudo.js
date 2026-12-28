@@ -74,6 +74,15 @@ export function guia(meta, dia, jaFeito) {
   return { resumo: '', passos: [] };
 }
 
+// Exemplos que aparecem dentro dos campos vazios; mudam a cada dia.
+export const EXEMPLOS = {
+  dia: ['Dentista às 15h', 'Academia 19h às 20h', 'Ligar para a família', 'Mercado às 18h30', 'Buscar encomenda', 'Reunião 9h às 10h', 'Lavar o carro'],
+  mes: ['Trocar o óleo', 'Marcar exame', 'Comprar presente', 'Organizar o armário', 'Visitar os amigos'],
+  ano: ['Ler 12 livros', 'Correr 5 km', 'Fazer um curso', 'Conhecer uma praia nova', 'Juntar para a viagem'],
+  foco: ['Resolver o mais urgente', 'Cuidar da saúde', 'Um tempo a dois']
+};
+export const exemplo = (tipo, dia) => 'Ex.: ' + EXEMPLOS[tipo][Number(dia.slice(8, 10) || dia.slice(5, 7) || 0) % EXEMPLOS[tipo].length];
+
 // Lista inicial de "Preparar o dia". Cada pessoa pode mudar a sua.
 export const PREPARO = {
   pessoa: ['Separar roupa e bolsa', 'Deixar a comida pronta', 'Conferir o horário da condução', 'Carregar o celular'],

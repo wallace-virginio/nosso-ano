@@ -31,13 +31,13 @@ const PERGUNTA = { vezes: 'Quantas vezes no ano', dinheiro: 'Quanto juntar, em r
 /** Meta do ano, criada pela tela Ano: pergunta só o necessário para cada tipo. */
 export function formMetaAno(titulo) {
   abrir('Nova meta de ' + ano(), `<form id="maf">
-    <label>Qual é a meta<input id="ma-t" required maxlength="90" value="${esc(titulo)}"></label>
+    <label>Qual é a meta<input id="ma-t" placeholder="Ex.: Ler 12 livros" required maxlength="90" value="${esc(titulo)}"></label>
     <label>De quem<select id="ma-o">${opcoes(pessoas(), ui.quem)}</select></label>
     <label>Como vocês vão medir<select id="ma-q">${opcoes(TIPOS, 'uma')}</select></label>
     <div data-so="semana" class="chips" id="ma-d">${SEM.map((n, k) => `<button type="button" data-a="chip" data-k="${k}" aria-pressed="false">${n.slice(0, 3)}</button>`).join('')}</div>
     <label data-so="vezes dinheiro mes semana"><span id="ma-p"></span><input id="ma-n" inputmode="decimal"></label>
-    <label data-so="vezes">Contar o quê (opcional)<input id="ma-u" maxlength="30" placeholder="passeios, livros, visitas"></label>
-    <label>Como fazer (opcional)<textarea id="ma-h" rows="2" maxlength="240"></textarea></label>
+    <label data-so="vezes">Contar o quê (opcional)<input id="ma-u" maxlength="30" placeholder="Ex.: livros"></label>
+    <label>Como fazer (opcional)<textarea id="ma-h" placeholder="Ex.: 20 minutos antes de dormir" rows="2" maxlength="240"></textarea></label>
     <p class="acoes"><button class="go">Salvar</button><button type="button" data-a="close">Cancelar</button></p></form>`);
   camposMeta();
 }
@@ -46,6 +46,7 @@ export function camposMeta() {
   document.querySelectorAll('#maf [data-so]').forEach(e => (e.hidden = !e.dataset.so.split(' ').includes(q)));
   $('ma-p').textContent = PERGUNTA[q] || '';
   $('ma-n').value = q === 'mes' ? 12 : '';
+  $('ma-n').placeholder = { vezes: 'Ex.: 12', dinheiro: 'Ex.: 3.000', semana: 'Ex.: 100' }[q] || '';
 }
 
 export function salvarMetaAno() {
@@ -67,9 +68,9 @@ export function salvarMetaAno() {
 export function formMeta(m) {
   daLista = !$('edit').hidden;
   abrir(m.id ? 'Editar' : 'Nova meta ou hábito', `<form id="itf" data-i="${esc(m.id || '')}">
-    <label>Nome<input id="f-t" required maxlength="90" value="${esc(m.title)}"></label>
-    <label>Como fazer<input id="f-h" maxlength="240" value="${esc(m.how)}"></label>
-    <label>Passos, um por linha (opcional)<textarea id="f-p" rows="3" maxlength="600">${esc((m.passos || []).join('\n'))}</textarea></label>
+    <label>Nome<input id="f-t" placeholder="Ex.: Treinar" required maxlength="90" value="${esc(m.title)}"></label>
+    <label>Como fazer<input id="f-h" placeholder="Ex.: 30 minutos antes do trabalho" maxlength="240" value="${esc(m.how)}"></label>
+    <label>Passos, um por linha (opcional)<textarea id="f-p" placeholder="Separar a roupa&#10;Aquecer 5 minutos&#10;Treinar" rows="3" maxlength="600">${esc((m.passos || []).join('\n'))}</textarea></label>
     <div class="dois"><label>Começa (opcional)<input id="f-r" type="time" value="${esc(m.hora)}"></label><label>Termina<input id="f-z" type="time" value="${esc(m.fim)}"></label></div>
     <label>De quem<select id="f-o">${opcoes(pessoas(), m.owner || ui.quem)}</select></label>
     <label>Quando<select id="f-f">${opcoes(FREQ, m.freq || 'dia')}</select></label>
@@ -77,8 +78,8 @@ export function formMeta(m) {
     <div class="chips" id="f-d">${SEM.map((n, k) => `<button type="button" data-a="chip" data-k="${k}" aria-pressed="${!m.days?.length || m.days.includes(k)}">${n.slice(0, 3)}</button>`).join('')}</div>
     ${m.input === 'notas' ? '' : `
     <label>Como registrar<select id="f-n">${opcoes(REG, m.input || 'check')}</select></label>
-    <label>Alvo no ano (vazio se for só um hábito)<input id="f-a" inputmode="decimal" value="${m.target ? String(m.target).replace('.', ',') : ''}"></label>
-    <label>Unidade, como "vezes" ou "capítulos"<input id="f-u" maxlength="30" value="${esc(m.unit)}"></label>`}
+    <label>Alvo no ano (vazio se for só um hábito)<input id="f-a" placeholder="Ex.: 100" inputmode="decimal" value="${m.target ? String(m.target).replace('.', ',') : ''}"></label>
+    <label>Unidade, como "vezes" ou "capítulos"<input id="f-u" placeholder="Ex.: treinos" maxlength="30" value="${esc(m.unit)}"></label>`}
     <p style="margin-top:20px;display:flex;gap:8px;flex-wrap:wrap"><button class="go">Salvar</button><button type="button" data-a="${daLista ? 'list' : 'close'}">Voltar</button>${m.id ? `<button type="button" data-a="del" data-i="${esc(m.id)}">Apagar</button>` : ''}</p></form>`);
 }
 
@@ -103,15 +104,15 @@ const tipoDe = t => (t.quando.length === 7 ? 'solto' : t.rep === 'dia' && t.ate 
 export function formTarefa(t, dia) {
   const tipo = t.tipo || tipoDe(t), de = t.quando.length === 7 ? (dia?.length === 10 ? dia : t.quando + '-01') : t.quando, dias = t.dias?.length ? t.dias : [data(de).getDay()];
   abrir(t.id ? 'Editar' : 'Adicionar à agenda', `<form id="tf" data-i="${esc(t.id || '')}" data-tipo="${tipo}">
-    <label>O que é<input id="tf-t" required maxlength="90" value="${esc(t.t)}"></label>
+    <label>O que é<input id="tf-t" placeholder="Ex.: Dentista" required maxlength="90" value="${esc(t.t)}"></label>
     <label>Quando acontece<select id="tf-r">${opcoes(QUANDO, tipo)}</select></label>
     <div class="dois"><label data-so="uma periodo dia semana mes"><span id="tf-rot">Dia</span><input id="tf-q" type="date" value="${esc(de)}"></label><label data-so="periodo dia semana mes"><span id="tf-rat">Até</span><input id="tf-a" type="date" value="${esc(t.ate)}"></label></div>
     <label data-so="solto">Mês<input id="tf-m" type="month" value="${esc(de.slice(0, 7))}"></label>
     <div data-so="semana" class="chips" id="tf-d">${SEM.map((n, k) => `<button type="button" data-a="chip" data-k="${k}" aria-pressed="${dias.includes(k)}">${n.slice(0, 3)}</button>`).join('')}</div>
-    <div class="dois" data-so="uma periodo dia semana mes"><label>Começa<input id="tf-h" type="time" value="${esc(t.hora)}"></label><label>Termina<input id="tf-z" type="time" value="${esc(t.fim)}"></label></div>
+    <div class="dois" data-so="uma periodo dia semana mes"><label>Começa<input id="tf-h" type="time" value="${esc(t.hora)}"></label><label>Termina (opcional)<input id="tf-z" type="time" value="${esc(t.fim)}"></label></div>
     <p class="dica" data-so="uma periodo dia semana mes">Sem horário, fica como dia todo na agenda.</p>
     <label>De quem<select id="tf-o">${opcoes(pessoas(), t.owner)}</select></label>
-    <label>Detalhes ou local (opcional)<textarea id="tf-x" rows="2" maxlength="600">${esc(t.det)}</textarea></label>
+    <label>Detalhes ou local (opcional)<textarea id="tf-x" placeholder="Ex.: levar os exames, Rua das Flores, 100" rows="2" maxlength="600">${esc(t.det)}</textarea></label>
     <p class="acoes"><button class="go">Salvar</button>${t.id ? `${t.rep ? `<button type="button" data-a="tfora" data-i="${esc(t.id)}" data-d="${esc(dia)}">Tirar só deste dia</button>` : ''}<button type="button" data-a="tdel" data-i="${esc(t.id)}">${t.rep ? 'Apagar todos' : 'Apagar'}</button>` : '<button type="button" data-a="close">Cancelar</button>'}</p></form>`);
   mostrarCampos();
 }
@@ -148,7 +149,7 @@ export function salvarTarefa(id) {
 
 /** Lista de "Preparar o dia" de cada pessoa, um item por linha. */
 export function formPreparo() {
-  abrir('Lista de preparo', `<form id="pf"><label>Um item por linha<textarea id="pf-l" rows="8" maxlength="900">${esc(itensPreparo(ui.quem).join('\n'))}</textarea></label><p class="acoes"><button class="go">Salvar</button><button type="button" data-a="close">Cancelar</button></p></form>`);
+  abrir('Lista de preparo', `<form id="pf"><label>Um item por linha<textarea id="pf-l" placeholder="Separar a roupa&#10;Carregar o celular" rows="8" maxlength="900">${esc(itensPreparo(ui.quem).join('\n'))}</textarea></label><p class="acoes"><button class="go">Salvar</button><button type="button" data-a="close">Cancelar</button></p></form>`);
 }
 
 export function sugestoes(quando) {
@@ -164,8 +165,8 @@ export function sugestoes(quando) {
 export function formConta(tipo, n) {
   const k = mesGastos(), nova = n === undefined, x = nova ? { n: '', v: 0 } : meses[k][tipo][+n], mes = MES[+k.slice(5) - 1];
   abrir((nova ? 'Nova ' : 'Editar ') + (tipo === 'contas' ? 'conta' : 'entrada'), `<form id="mf" data-t="${tipo}" data-k="${k}" data-n="${nova ? '' : n}">
-    <label>Nome<input id="mf-n" required maxlength="60" value="${esc(x.n)}"></label>
-    <label>Valor em reais<input id="mf-v" required inputmode="decimal" value="${nova ? '' : x.v.toFixed(2).replace('.', ',')}"></label>
+    <label>Nome<input id="mf-n" placeholder="Ex.: Internet" required maxlength="60" value="${esc(x.n)}"></label>
+    <label>Valor em reais<input id="mf-v" placeholder="Ex.: 120,00" required inputmode="decimal" value="${nova ? '' : x.v.toFixed(2).replace('.', ',')}"></label>
     <label>Onde mudar<select id="mf-q"><option value="1">Só em ${mes}</option><option value="2">Em ${mes} e nos meses seguintes</option></select></label>
     <p style="margin-top:20px;display:flex;gap:8px"><button class="go">Salvar</button>${nova ? '' : '<button type="button" data-a="mdel">Apagar</button>'}</p></form>`);
 }
