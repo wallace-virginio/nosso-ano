@@ -5,7 +5,7 @@ import { ui, carregar, registros, diario, meses, tarefas, preparo, pessoas, cor,
 import { TELAS, ic } from './telas.js';
 import { CALENDARIO, rolagem, diaNovo } from './calendario.js';
 import { SUGESTOES } from './conteudo.js';
-import { abrir, ajustes, formTarefa, salvarTarefa, mostrarCampos, formPreparo, sugestoes, formMeta, salvarMeta, formConta, salvarConta, fechar } from './ajustes.js';
+import { abrir, ajustes, formTarefa, salvarTarefa, mostrarCampos, formPreparo, sugestoes, formMeta, salvarMeta, formMetaAno, salvarMetaAno, camposMeta, voltarMeta, formConta, salvarConta, fechar } from './ajustes.js';
 
 const ABAS = {
   dia: ['Dia', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4'],
@@ -96,13 +96,15 @@ const ACOES = {
   entrar() { $('login').hidden = false; },
   voltar() { $('login').hidden = true; $('l-t').value = ''; $('lmsg').textContent = ''; },
   close() { fechar(); }, list() { ajustes(); }, new() { formMeta({}); }, ed(b) { formMeta(metaPorId(b.i)); },
-  del(b, el) { if (confirmar(el, 'Toque de novo para apagar')) { gh.salvar('metas', b.i, null); ajustes(); } },
+  del(b, el) { if (confirmar(el, 'Toque de novo para apagar')) { gh.salvar('metas', b.i, null); voltarMeta(); } },
   chip(b, el) { el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') !== 'true'); },
   sair(b, el) { if (confirmar(el, gh.pendentes() ? 'Há mudanças não enviadas. Sair mesmo assim?' : 'Toque de novo para sair')) { gh.sair(); fechar(); pedirEntrada(); } }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) ACOES[b.dataset.a](b.dataset, b); });
 
 const FORMS = {
+  nova() { const c = $('nova-meta'), t = c.value.trim(); c.value = ''; c.blur(); formMetaAno(t); if (!t) $('ma-t').focus(); },
+  maf: () => salvarMetaAno(),
   itf: f => salvarMeta(f.dataset.i),
   mf: () => salvarConta(false),
   tf: f => salvarTarefa(f.dataset.i),
@@ -146,6 +148,7 @@ if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) do
 const feed = $('feed');
 document.addEventListener('change', e => {
   if (e.target.id === 'tf-r') return mostrarCampos();
+  if (e.target.id === 'ma-q') return camposMeta();
   const { foco, d } = e.target.dataset;
   if (foco === undefined) return;
   const k = ui.quem + '_' + d, p = preparo[k] || {}, l = [0, 1, 2].map(n => (n === +foco ? e.target.value.trim() : p.foco?.[n] || ''));

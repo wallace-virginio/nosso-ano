@@ -1,7 +1,7 @@
 // Tela de ajustes e formulários de metas, contas e entradas.
 import { $, esc, uid, hoje, data, iso, valor, aviso, MES, SEM } from './util.js';
 import { SUGESTOES } from './conteudo.js';
-import { metas, meses, tarefas, config, pessoas, inicio, minhas, metaPorId, mesGastos, ocorre, choque, itensPreparo, ui } from './estado.js';
+import { metas, meses, tarefas, config, pessoas, inicio, minhas, metaPorId, mesGastos, ocorre, choque, itensPreparo, ano, ui } from './estado.js';
 import { salvar, pendentes } from './github.js';
 
 const FREQ = { dia: 'Todo dia ou em dias da semana', mes: 'Uma vez por mês', ano: 'Algumas vezes no ano' };
@@ -21,7 +21,51 @@ export function ajustes() {
     <p style="margin-top:10px"><button class="go" data-a="sair">Sair deste aparelho</button></p>`);
 }
 
+// Quem abriu a edição por Ajustes volta para a lista; quem abriu por outra tela volta para ela.
+let daLista = false;
+export const voltarMeta = () => (daLista ? ajustes() : fechar());
+
+const TIPOS = { uma: 'Conquistar uma vez', vezes: 'Fazer algumas vezes no ano', dinheiro: 'Juntar dinheiro', mes: 'Cumprir todo mês', semana: 'Fazer toda semana ou todo dia' };
+const PERGUNTA = { vezes: 'Quantas vezes no ano', dinheiro: 'Quanto juntar, em reais', mes: 'Em quantos meses', semana: 'Quantas vezes no ano (vazio conta todos os dias marcados)' };
+
+/** Meta do ano, criada pela tela Ano: pergunta só o necessário para cada tipo. */
+export function formMetaAno(titulo) {
+  abrir('Nova meta de ' + ano(), `<form id="maf">
+    <label>Qual é a meta<input id="ma-t" required maxlength="90" value="${esc(titulo)}"></label>
+    <label>De quem<select id="ma-o">${opcoes(pessoas(), ui.quem)}</select></label>
+    <label>Como vocês vão medir<select id="ma-q">${opcoes(TIPOS, 'uma')}</select></label>
+    <div data-so="semana" class="chips" id="ma-d">${SEM.map((n, k) => `<button type="button" data-a="chip" data-k="${k}" aria-pressed="false">${n.slice(0, 3)}</button>`).join('')}</div>
+    <label data-so="vezes dinheiro mes semana"><span id="ma-p"></span><input id="ma-n" inputmode="decimal"></label>
+    <label data-so="vezes">Contar o quê (opcional)<input id="ma-u" maxlength="30" placeholder="passeios, livros, visitas"></label>
+    <label>Como fazer (opcional)<textarea id="ma-h" rows="2" maxlength="240"></textarea></label>
+    <p class="acoes"><button class="go">Salvar</button><button type="button" data-a="close">Cancelar</button></p></form>`);
+  camposMeta();
+}
+export function camposMeta() {
+  const q = $('ma-q').value;
+  document.querySelectorAll('#maf [data-so]').forEach(e => (e.hidden = !e.dataset.so.split(' ').includes(q)));
+  $('ma-p').textContent = PERGUNTA[q] || '';
+  $('ma-n').value = q === 'mes' ? 12 : '';
+}
+
+export function salvarMetaAno() {
+  const v = k => $(k).value.trim(), q = v('ma-q'), days = q === 'semana' ? [...document.querySelectorAll('#ma-d [aria-pressed=true]')].map(b => +b.dataset.k) : [];
+  const from = [hoje(), inicio(), ano() + '-01-01'].sort().pop(), dono = v('ma-o');
+  let target = q === 'uma' ? 1 : valor(v('ma-n'));
+  if (q === 'semana') {
+    if (!days.length) return aviso('Escolha os dias da semana.');
+    if (!target) for (const d = data(from); d.getFullYear() === ano(); d.setDate(d.getDate() + 1)) if (days.includes(d.getDay())) target++;
+  }
+  if (!target) return aviso(q === 'dinheiro' ? 'Informe quanto querem juntar.' : 'Informe a quantidade.');
+  if (q === 'mes' && target > 12) return aviso('O ano tem 12 meses.');
+  const tipo = { uma: ['ano', 'contar', 'vez'], vezes: ['ano', 'contar', v('ma-u') || 'vezes'], dinheiro: ['mes', 'valor', ''], mes: ['mes', 'check', 'meses'], semana: ['dia', 'check', 'vezes'] }[q];
+  salvar('metas', 'm-' + uid(), { owner: dono, title: v('ma-t'), how: v('ma-h'), freq: tipo[0], input: tipo[1], unit: tipo[2], target, days: days.length === 7 ? [] : days, hora: '', fim: '', passos: [], from, order: Math.max(0, ...metas.filter(m => m.owner === dono).map(m => m.order || 0)) + 1 });
+  fechar();
+  aviso('Meta adicionada');
+}
+
 export function formMeta(m) {
+  daLista = !$('edit').hidden;
   abrir(m.id ? 'Editar' : 'Nova meta ou hábito', `<form id="itf" data-i="${esc(m.id || '')}">
     <label>Nome<input id="f-t" required maxlength="90" value="${esc(m.title)}"></label>
     <label>Como fazer<input id="f-h" maxlength="240" value="${esc(m.how)}"></label>
@@ -35,7 +79,7 @@ export function formMeta(m) {
     <label>Como registrar<select id="f-n">${opcoes(REG, m.input || 'check')}</select></label>
     <label>Alvo no ano (vazio se for só um hábito)<input id="f-a" inputmode="decimal" value="${m.target ? String(m.target).replace('.', ',') : ''}"></label>
     <label>Unidade, como "vezes" ou "capítulos"<input id="f-u" maxlength="30" value="${esc(m.unit)}"></label>`}
-    <p style="margin-top:20px;display:flex;gap:8px;flex-wrap:wrap"><button class="go">Salvar</button><button type="button" data-a="list">Voltar</button>${m.id ? `<button type="button" data-a="del" data-i="${esc(m.id)}">Apagar</button>` : ''}</p></form>`);
+    <p style="margin-top:20px;display:flex;gap:8px;flex-wrap:wrap"><button class="go">Salvar</button><button type="button" data-a="${daLista ? 'list' : 'close'}">Voltar</button>${m.id ? `<button type="button" data-a="del" data-i="${esc(m.id)}">Apagar</button>` : ''}</p></form>`);
 }
 
 export function salvarMeta(id) {
@@ -49,7 +93,7 @@ export function salvarMeta(id) {
   }
   salvar('metas', id || 'm-' + uid(), m);
   aviso('Salvo');
-  ajustes();
+  voltarMeta();
 }
 
 const QUANDO = { uma: 'Só neste dia', periodo: 'De um dia até outro', dia: 'Todo dia', semana: 'Toda semana', mes: 'Todo mês, no mesmo dia', solto: 'Algum dia deste mês' };

@@ -177,3 +177,5 @@ header{display:grid;grid-template-columns:1.3fr 1fr 1.3fr;align-items:center;gap
 #who[hidden]+#modo[hidden]+#when{grid-column:1/-1}
 #tabs button{grid-auto-flow:column;justify-content:center;align-items:center;gap:6px}
 }
+
+.medio{font-size:clamp(56px,18vw,84px)}
