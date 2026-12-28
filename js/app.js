@@ -27,12 +27,13 @@ function desenhar(manter = true) {
   // Não redesenha enquanto alguém digita: espera sair do campo.
   const f = $('feed'), a = document.activeElement;
   if (manter && f.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { ui.esperando = true; return; }
-  const y = f.scrollTop;
+  const y = f.scrollTop, rolam = () => f.querySelectorAll('.card, .card .grow'), ys = manter ? [...rolam()].map(e => e.scrollTop) : [];
   ui.esperando = false;
   f.innerHTML = gh.temCopia() ? (ag ? CALENDARIO : TELAS)[ui.tela]()
     : `<section class="card"><div class="mid"><h2>${gh.estado === 'offline' ? 'Sem conexão com o GitHub' : 'Abrindo...'}</h2></div></section>`;
   f.classList.toggle('livre', ag);
   f.scrollTop = manter ? y : ag ? rolagem(f) : 0;
+  if (ys.length) rolam().forEach((e, n) => { if (ys[n]) e.scrollTop = ys[n]; });
   ui.pop = '';
 }
 
@@ -138,6 +139,9 @@ const FORMS = {
   }
 };
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; (FORMS[f.dataset.f] || FORMS[f.id])(f); });
+
+// Instalado na tela inicial, o iPhone informa uma altura menor que a tela; o CSS corrige com esta classe.
+if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) document.documentElement.classList.add('instalado');
 
 const feed = $('feed');
 document.addEventListener('change', e => {
