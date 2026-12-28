@@ -1,10 +1,11 @@
 // Liga tudo: desenha a tela, trata toques e formulários e inicia a sincronização.
 import { $, esc, uid, hoje, valor, num, brl, aviso, lerHorario } from './util.js';
 import * as gh from './github.js';
-import { ui, carregar, registros, diario, meses, tarefas, preparo, pessoas, cor, inicio, ano, mesGastos, metaPorId, feito, ultimo, titulo, andar } from './estado.js';
+import { ui, carregar, registros, diario, meses, tarefas, preparo, pessoas, cor, inicio, ano, mesGastos, metaPorId, agenda, feito, ultimo, titulo, andar } from './estado.js';
 import { TELAS, ic } from './telas.js';
+import { CALENDARIO, rolagem, diaNovo } from './calendario.js';
 import { SUGESTOES } from './conteudo.js';
-import { ajustes, formTarefa, salvarTarefa, mostrarCampos, formPreparo, sugestoes, formMeta, salvarMeta, formConta, salvarConta, fechar } from './ajustes.js';
+import { abrir, ajustes, formTarefa, salvarTarefa, mostrarCampos, formPreparo, sugestoes, formMeta, salvarMeta, formConta, salvarConta, fechar } from './ajustes.js';
 
 const ABAS = {
   dia: ['Dia', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4'],
@@ -15,20 +16,23 @@ const ABAS = {
 };
 
 function desenhar(manter = true) {
-  const g = ui.tela === 'gastos';
+  const g = ui.tela === 'gastos', comModo = /^(dia|mes)$/.test(ui.tela), ag = comModo && ui.modo === 'agenda';
   document.body.className = g ? 'gastos' : cor(ui.quem);
   $('who').hidden = g;
   $('who').innerHTML = Object.entries(pessoas()).map(([k, n]) => `<button data-a="who" data-w="${esc(k)}" aria-pressed="${ui.quem === k}">${esc(n)}</button>`).join('');
   $('tabs').innerHTML = Object.entries(ABAS).map(([k, [n, p]]) => `<button data-a="tab" data-v="${k}" aria-pressed="${ui.tela === k}">${ic(p)}${n}</button>`).join('');
+  $('modo').hidden = !comModo;
+  $('modo').innerHTML = [['leitura', 'Leitura'], ['agenda', 'Agenda']].map(([k, n]) => `<button data-a="modo" data-v="${k}" aria-pressed="${ui.modo === k}">${n}</button>`).join('');
   $('lbl').textContent = titulo();
   // Não redesenha enquanto alguém digita: espera sair do campo.
   const f = $('feed'), a = document.activeElement;
   if (manter && f.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { ui.esperando = true; return; }
   const y = f.scrollTop;
   ui.esperando = false;
-  f.innerHTML = gh.temCopia() ? TELAS[ui.tela]()
+  f.innerHTML = gh.temCopia() ? (ag ? CALENDARIO : TELAS)[ui.tela]()
     : `<section class="card"><div class="mid"><h2>${gh.estado === 'offline' ? 'Sem conexão com o GitHub' : 'Abrindo...'}</h2></div></section>`;
-  f.scrollTop = manter ? y : 0;
+  f.classList.toggle('livre', ag);
+  f.scrollTop = manter ? y : ag ? rolagem(f) : 0;
   ui.pop = '';
 }
 
@@ -48,6 +52,12 @@ function confirmar(el, texto) { if (el.dataset.ok) return true; el.dataset.ok = 
 
 const ACOES = {
   who(b) { guardarNota(); ui.quem = b.w; try { localStorage.setItem('nosso-ano:quem', b.w); } catch { /* segue sem lembrar */ } desenhar(false); },
+  modo(b) { guardarNota(); ui.modo = b.v; try { localStorage.setItem('nosso-ano:modo', b.v); } catch { /* segue sem lembrar */ } desenhar(false); },
+  novoem(b) { const d = diaNovo(); formTarefa({ t: '', owner: ui.quem, quando: d, hora: b.h || '', fim: '' }, d); $('tf-t').focus(); },
+  gver(b) {
+    const a = agenda.find(x => x.id === b.i);
+    abrir(a.t, `<p>${a.quando.split('-').reverse().join('/')}, ${a.hora ? esc(a.hora) + (a.fim ? ' às ' + esc(a.fim) : '') : 'dia todo'}</p>${a.local ? `<p style="margin-top:10px">${esc(a.local)}</p>` : ''}<p style="margin-top:10px">De ${esc(pessoas()[a.owner])}</p><p class="dica">Veio da Google Agenda. Para mudar ou apagar, use a Google Agenda.</p>`);
+  },
   tab(b) { guardarNota(); if (b.v === 'ajustes') return ajustes(); ui.tela = b.v; desenhar(false); },
   prev() { guardarNota(); andar(-1); desenhar(false); },
   next() { guardarNota(); andar(1); desenhar(false); },

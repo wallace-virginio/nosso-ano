@@ -19,6 +19,7 @@ App "Nosso ano": metas, diário e gastos de um casal, usado em iPhones que podem
 | `js/estado.js` | Dados carregados, tela atual e cálculos |
 | `js/conteudo.js` | Roteiros que detalham os hábitos e catálogo de sugestões; só conteúdo genérico |
 | `js/telas.js` | HTML dos cartões: `dia`, `mes`, `ano`, `gastos` |
+| `js/calendario.js` | Modo agenda: grade do mês e linha do tempo do dia. O modo fica em `ui.modo` e no aparelho |
 | `js/ajustes.js` | Ajustes e formulários |
 | `js/app.js` | Toques, formulários, diário e início |
 | `js/util.js` | Datas, números e avisos |

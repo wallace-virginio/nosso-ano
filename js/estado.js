@@ -3,8 +3,8 @@ import * as gh from './github.js';
 import { data, hoje, iso, soma, num, MES, minutos, relogio } from './util.js';
 import { guia, PREPARO } from './conteudo.js';
 
-export const ui = { quem: 'casal', tela: 'dia', dia: hoje(), rascunho: null, pop: '', esperando: false };
-try { ui.quem = localStorage.getItem('nosso-ano:quem') || 'casal'; } catch { /* sem armazenamento */ }
+export const ui = { quem: 'casal', tela: 'dia', dia: hoje(), rascunho: null, pop: '', esperando: false, modo: 'leitura' };
+try { ui.quem = localStorage.getItem('nosso-ano:quem') || 'casal'; ui.modo = localStorage.getItem('nosso-ano:modo') === 'agenda' ? 'agenda' : 'leitura'; } catch { /* sem armazenamento */ }
 
 export let metas = [], registros = {}, diario = {}, meses = {}, avulsos = [], tarefas = [], agenda = [], preparo = {}, config = {};
 const lista = o => Object.entries(o).map(([id, d]) => ({ ...d, id }));
@@ -55,7 +55,9 @@ export function horarios(quem, d) {
   for (const m of metas) if (m.hora && donos.includes(m.owner) && previsto(m, d)) l.push({ tipo: 'meta', hora: m.hora, fim: m.fim, t: m.title, owner: m.owner, x: m });
   return l.sort((a, b) => (a.hora || '00') < (b.hora || '00') ? -1 : (a.hora || '00') > (b.hora || '00') ? 1 : 0);
 }
-const faixa = e => { const a = minutos(e.hora), b = e.fim ? minutos(e.fim) : a + 60; return [a, b <= a ? 1440 : b]; };
+/** Tudo do dia para o modo agenda, também o que não tem horário. */
+export const doDia = (quem, d) => [...(quem === 'casal' ? Object.keys(pessoas()) : [quem, 'casal']).flatMap(o => tarefasDe(o, d).filter(t => !t.hora).map(t => ({ tipo: 'tarefa', hora: '', fim: '', t: t.t, owner: o, x: t }))), ...horarios(quem, d)];
+export const faixa = e => { const a = minutos(e.hora), b = e.fim ? minutos(e.fim) : a + 60; return [a, b <= a ? 1440 : b]; };
 /** Espaços livres de pelo menos 1 hora, entre 6h e 22h30. */
 export function livres(quem, d) {
   let p = 360; const l = [];
