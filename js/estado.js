@@ -1,16 +1,17 @@
 // O que está na tela, os dados carregados e as contas feitas com eles.
 import * as gh from './github.js';
 import { data, hoje, iso, soma, num, MES } from './util.js';
+import { guia } from './conteudo.js';
 
 export const ui = { quem: 'casal', tela: 'dia', dia: hoje(), rascunho: null, pop: '', esperando: false };
 try { ui.quem = localStorage.getItem('nosso-ano:quem') || 'casal'; } catch { /* sem armazenamento */ }
 
-export let metas = [], registros = {}, diario = {}, meses = {}, avulsos = [], config = {};
+export let metas = [], registros = {}, diario = {}, meses = {}, avulsos = [], tarefas = [], agenda = [], config = {};
 const lista = o => Object.entries(o).map(([id, d]) => ({ ...d, id }));
 
 export function carregar() {
   config = gh.ver('config'); metas = lista(gh.ver('metas')); registros = gh.ver('registros');
-  diario = gh.ver('diario'); meses = gh.ver('meses'); avulsos = lista(gh.ver('avulsos'));
+  diario = gh.ver('diario'); meses = gh.ver('meses'); avulsos = lista(gh.ver('avulsos')); tarefas = lista(gh.ver('tarefas')); agenda = lista(gh.ver('agenda'));
   if (!pessoas()[ui.quem]) ui.quem = 'casal';
 }
 
@@ -30,6 +31,21 @@ export const feito = (m, d) => registros[m.id + '_' + d]?.value || 0;
 const doAno = m => Object.entries(registros).filter(([, r]) => r.item === m.id && String(r.date).startsWith(ano())).map(([id, r]) => ({ ...r, id }));
 export const total = m => (m.start && ano() === +inicio().slice(0, 4) ? m.start : 0) + soma(doAno(m).filter(r => !r.kind), r => r.value);
 export const ultimo = m => doAno(m).filter(r => !r.kind).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+
+/** Coisas avulsas de alguém, em um dia (AAAA-MM-DD) ou em um mês (AAAA-MM). */
+export const tarefasDe = (quem, quando) => tarefas.filter(t => t.owner === quem && t.quando === quando)
+  .sort((a, b) => (a.hora || '99') < (b.hora || '99') ? -1 : (a.hora || '99') > (b.hora || '99') ? 1 : (a.at || 0) - (b.at || 0));
+
+/** Compromissos da agenda do Google em um dia ou mês. O casal vê os dois. */
+export const agendaDe = (quem, quando) => agenda.filter(a => (quem === 'casal' || a.owner === quem) && a.quando.startsWith(quando))
+  .sort((a, b) => (a.quando + (a.hora || '')) < (b.quando + (b.hora || '')) ? -1 : 1);
+
+/** Resumo e passos de um hábito no dia. Passos escritos por vocês valem mais que os do roteiro. */
+export function detalhe(m, dia) {
+  const antes = (m.start || 0) + soma(Object.values(registros).filter(r => r.item === m.id && !r.kind && r.date < dia && String(r.date).startsWith(dia.slice(0, 4))), r => r.value);
+  const g = guia(m, dia, antes);
+  return { resumo: g.resumo, passos: m.passos?.length ? m.passos : g.passos };
+}
 
 export function notas(m) {
   const g = doAno(m).filter(r => r.kind === 'nota');

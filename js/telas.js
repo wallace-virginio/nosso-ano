@@ -1,7 +1,7 @@
 // Telas do app. Cada função devolve o HTML dos cartões que ocupam a tela inteira.
 import { esc, num, brl, soma, data, hoje, MES, SEM } from './util.js';
 import * as gh from './github.js';
-import { ui, metas, diario, meses, config, pessoas, inicio, ano, mesAtual, mesGastos, minhas, previsto, feito, total, notas, progresso, mostrar, contasDoMes } from './estado.js';
+import { ui, metas, diario, meses, config, pessoas, inicio, ano, mesAtual, mesGastos, minhas, previsto, feito, total, notas, progresso, mostrar, contasDoMes, tarefasDe, agendaDe, detalhe, avulsos } from './estado.js';
 
 export const ic = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const CK = ic('M4.5 12.5l5 5 10-11'), DOW = ['D','S','T','Q','Q','S','S'];
@@ -9,26 +9,47 @@ export const CATEGORIAS = ['🧺 Mercado','🍗 Alimentação','🍔 Restaurante
 export const PAGAMENTOS = ['Pix / Dinheiro', 'Débito'];
 export const sinal = () => `<p class="hint">${gh.estado === 'enviando' ? 'Salvando...' : gh.estado === 'offline' ? 'Sem conexão. Fica guardado aqui e envia depois.' : gh.pendentes() ? 'Falta enviar' : 'Tudo salvo'}</p>`;
 
-const row=(i,d)=>{const v=feito(i,d);return`<button class="row ${v?'on':''}" data-a="tog" data-i="${esc(i.id)}" data-d="${d}" aria-pressed="${!!v}"><b class="dot">${CK}</b><span>${esc(i.title)}${i.input!=='check'&&v?`<br><small>${mostrar(i,v)}</small>`:''}</span></button>`};
+const row=(i,d)=>{const v=feito(i,d),x=i.freq==='dia'?detalhe(i,d):{resumo:''},l2=x.resumo||(i.freq==='dia'?i.how:'');
+ return`<div class="item ${v?'on':''}"><button class="dot" data-a="${i.input==='check'?'tog':i.input==='contar'?(v?'zerar':'more'):'ir'}" data-i="${esc(i.id)}" data-d="${d}" aria-pressed="${!!v}" aria-label="${v?'Desmarcar':'Marcar'}: ${esc(i.title)}">${CK}</button><button class="txt" data-a="ir" data-i="${esc(i.id)}"><span>${i.hora?`<b class="hora">${esc(i.hora)}</b> `:''}${esc(i.title)}</span>${l2?`<small>${esc(l2)}</small>`:''}${i.input!=='check'&&v?`<small>${mostrar(i,v)} ${i.input==='contar'?esc(i.unit||''):''} registrado</small>`:''}</button></div>`};
+const tarefa=t=>`<div class="item ${t.ok?'on':''}"><button class="dot" data-a="tok" data-i="${esc(t.id)}" aria-pressed="${!!t.ok}" aria-label="${t.ok?'Desmarcar':'Marcar'}: ${esc(t.t)}">${CK}</button><button class="txt" data-a="ted" data-i="${esc(t.id)}"><span>${t.hora?`<b class="hora">${esc(t.hora)}</b> `:''}${esc(t.t)}</span>${t.det?`<small>${esc(t.det)}</small>`:''}</button></div>`;
+// Campo para adicionar algo na hora, no dia ou no mês.
+const novo=(quando,dica)=>`<form class="novo" data-f="novo" data-q="${quando}"><input id="nv-${quando}" maxlength="90" placeholder="${dica}" aria-label="${dica}" autocomplete="off" enterkeyhint="done"><button class="pill" aria-label="Adicionar">+</button></form><button class="line" data-a="sugestoes" data-q="${quando}">Ver sugestões</button>`;
+const quemE=a=>ui.quem==='casal'?esc(pessoas()[a.owner]||''):'';
+const evento=a=>`<div class="item ev"><b class="hora">${a.hora?esc(a.hora):'Dia todo'}</b><div class="txt"><span>${esc(a.t)}</span>${[quemE(a),a.fim?'até '+esc(a.fim):'',esc(a.local||'')].filter(Boolean).length?`<small>${[quemE(a),a.fim?'até '+esc(a.fim):'',esc(a.local||'')].filter(Boolean).join(', ')}</small>`:''}</div></div>`;
+const passos=l=>l.length?`<ol class="passos">${l.map(p=>`<li>${esc(p)}</li>`).join('')}</ol>`:'';
 const goal=i=>i.target&&i.input!=='notas'?`<div><div class="bar"><i style="width:${progresso(i)*100}%"></i></div><p class="how" style="margin-top:6px">${mostrar(i,total(i))} de ${mostrar(i,i.target)} ${i.input==='valor'?'':esc(i.unit||'')} no ano</p></div>`:'';
 const act=(i,d)=>{const v=feito(i,d),k=`data-i="${esc(i.id)}" data-d="${d}"`;
  if(i.input==='contar')return`<div class="step"><button data-a="less" ${k} aria-label="Menos um">−</button><b class="big">${num(v)}</b><button data-a="more" ${k} aria-label="Mais um">+</button></div><p>${esc(i.unit||'')} ${i.freq==='dia'?'hoje':'no mês'}</p>`;
  if(i.input==='valor')return`<form class="money" data-f="money" ${k}><b>R$</b><input id="m-${esc(i.id)}" inputmode="decimal" value="${v?String(v).replace('.',','):''}" placeholder="0" aria-label="Valor em reais"><button class="pill">Salvar</button></form>`;
  return`<button class="huge ${v?'on':''} ${ui.pop===i.id?'pop':''}" data-a="tog" ${k} aria-pressed="${!!v}" aria-label="${v?'Desmarcar':'Marcar como feito'}">${CK}</button><p>${v?'Feito':'Toque para marcar'}</p>`};
-const one=(i,d)=>`<section class="card"><h2>${esc(i.title)}</h2><p class="how">${esc(i.how)}</p><div class="mid">${act(i,d)}</div>${goal(i)}</section>`;
-const early=t=>`<section class="card"><h2>O plano começa em 1º de janeiro</h2><p class="how">${t}</p><div class="mid"><button class="pill" data-a="start">Ver 1º de janeiro</button></div></section>`;
+const one=(i,d)=>{const x=i.freq==='dia'?detalhe(i,d):{resumo:'',passos:i.passos||[]};return`<section class="card" id="c-${esc(i.id)}"><h2>${esc(i.title)}</h2>${x.resumo?`<p class="resumo">${esc(x.resumo)}</p>`:''}<div class="grow rola"><p class="how">${esc(i.how)}</p>${passos(x.passos)}<div class="mid">${act(i,d)}</div></div>${goal(i)}</section>`};
 
 export const TELAS={
-dia(){const d=ui.dia,l=minhas().filter(i=>previsto(i,d)),n=l.filter(i=>feito(i,d)).length,nt=diario[ui.quem+'_'+d];
- return(l.length?`<section class="card"><h2>${n===l.length?'Dia completo':n?`Falta${l.length-n>1?'m':''} ${l.length-n}`:'Para hoje'.replace('hoje',d===hoje()?'hoje':'este dia')}</h2><div class="grow">${l.map(i=>row(i,d)).join('')}</div><p class="hint">Deslize para cima para ver um de cada vez</p></section>`:d<inicio()?early('Até lá, já dá para usar o diário na próxima tela.'):`<section class="card"><h2>Nada marcado para este dia</h2><p class="how">Aproveite para descansar ou escreva no diário na próxima tela.</p></section>`)
- +l.map(i=>one(i,d)).join('')
- +`<section class="card"><h2>${ui.quem==='casal'?'Nosso diário':'Meu diário'}</h2><textarea class="grow" id="note" data-d="${d}" data-w="${ui.quem}" aria-label="Anotação do dia" placeholder="Como foi o dia? O que valeu a pena?">${esc(ui.rascunho&&ui.rascunho.k===ui.quem+'_'+d?ui.rascunho.t:nt?.text)}</textarea><p class="hint">Salva sozinho. Vocês dois podem ler.</p></section>`},
+dia(){const d=ui.dia,hj=d===hoje(),l=minhas().filter(i=>previsto(i,d)),t=tarefasDe(ui.quem,d),nt=diario[ui.quem+'_'+d],casal=ui.quem==='casal';
+ const nos=casal?[]:metas.filter(i=>i.owner==='casal'&&previsto(i,d)).sort((a,b)=>(a.order??99)-(b.order??99)),tn=casal?[]:tarefasDe('casal',d);
+ const n=l.filter(i=>feito(i,d)).length+t.filter(x=>x.ok).length,tt=l.length+t.length,m=d.slice(0,7),ag=agendaDe(ui.quem,d);
+ const falta=[...minhas().filter(i=>i.freq==='mes'&&m+'-01'>=(i.from||'').slice(0,7)+'-01'&&!feito(i,m+'-01')).map(i=>i.title),...tarefasDe(ui.quem,m).filter(x=>!x.ok).map(x=>x.t)];
+ const av=soma(avulsos.filter(a=>a.date===d),a=>a.v),dias=Math.round((data(inicio())-data(d))/864e5);
+ return`<section class="card"><h2>${!tt?(hj?'Seu dia está livre'.replace('Seu',casal?'Nosso':'Seu'):'Nada marcado'):n===tt?'Dia completo':n?`Falta${tt-n>1?'m':''} ${tt-n}`:hj?'Para hoje':'Para este dia'}</h2>${tt?`<div class="bar" role="img" aria-label="${n} de ${tt} feitos"><i style="width:${n/tt*100}%"></i></div>`:''}<div class="grow">
+ ${dias>0?`<p class="how">Falta${dias>1?'m':''} ${dias} dia${dias>1?'s':''} para o plano começar. Já dá para adicionar o que quiserem.</p>`:''}
+ ${ag.length?`<p class="sub">Agenda</p>${ag.map(evento).join('')}`:''}
+ ${l.length?`<p class="sub">Hábitos</p>${l.map(i=>row(i,d)).join('')}`:''}
+ <p class="sub">${casal?'Nossas coisas':'Minhas coisas'}</p>${t.map(tarefa).join('')}${novo(d,'Adicionar neste dia')}
+ ${nos.length||tn.length?`<p class="sub">Com o casal</p>${nos.map(i=>row(i,d)).join('')}${tn.map(tarefa).join('')}`:''}
+ ${falta.length?`<p class="sub">Ainda este mês</p><button class="item txt" data-a="tab" data-v="mes"><span>${esc(falta.slice(0,3).join(', '))}${falta.length>3?` e mais ${falta.length-3}`:''}</span></button>`:''}
+ ${av?`<p class="sub">Gastos do dia</p><button class="item txt" data-a="tab" data-v="gastos"><span>${brl(av)} em avulsos</span></button>`:''}
+ </div></section>`
+ +[...l,...nos].map(i=>one(i,d)).join('')
+ +`<section class="card"><h2>${casal?'Nosso diário':'Meu diário'}</h2><textarea class="grow" id="note" data-d="${d}" data-w="${ui.quem}" aria-label="Anotação do dia" placeholder="Como foi o dia? O que valeu a pena?">${esc(ui.rascunho&&ui.rascunho.k===ui.quem+'_'+d?ui.rascunho.t:nt?.text)}</textarea><p class="hint">Salva sozinho. Vocês dois podem ler.</p></section>`},
 mes(){const m=(mesAtual()+'-01'),y=+m.slice(0,4),mo=+m.slice(5,7)-1,nd=new Date(y,mo+1,0).getDate(),off=new Date(y,mo,1).getDay(),l=minhas(),ms=l.filter(i=>i.freq==='mes'&&m>=(i.from||'').slice(0,7)+'-01');
+ const agm=agendaDe(ui.quem,mesAtual()).filter(a=>mesAtual()!==hoje().slice(0,7)||a.quando>=hoje()).slice(0,25);
+ const rot=ui.quem==='casal'?config.roteiro?.[mesAtual()]||[]:[];
  let c=DOW.map(x=>`<small>${x}</small>`).join('')+'<i></i>'.repeat(off),ok=0,all=0;
- for(let k=1;k<=nd;k++){const d=m.slice(0,8)+String(k).padStart(2,'0'),u=l.filter(i=>previsto(i,d)),n=u.filter(i=>feito(i,d)).length;ok+=n;all+=u.length;c+=`<button data-a="open" data-d="${d}" class="${u.length&&n===u.length?'full':''} ${d===hoje()?'now':''}" style="--p:${u.length?n/u.length*100:0}%" aria-label="Dia ${k}: ${n} de ${u.length}"><em>${k}</em></button>`}
+ for(let k=1;k<=nd;k++){const d=m.slice(0,8)+String(k).padStart(2,'0'),u=[...l.filter(i=>previsto(i,d)).map(i=>feito(i,d)),...tarefasDe(ui.quem,d).map(t=>t.ok)],n=u.filter(Boolean).length;ok+=n;all+=u.length;c+=`<button data-a="open" data-d="${d}" class="${u.length&&n===u.length?'full':''} ${d===hoje()?'now':''}" style="--p:${u.length?n/u.length*100:0}%" aria-label="Dia ${k}: ${n} de ${u.length}"><em>${k}</em></button>`}
  const ns=Object.values(diario).filter(n=>n.owner===ui.quem&&n.text&&n.date.startsWith(m.slice(0,7))).sort((a,b)=>b.date<a.date?-1:1);
  return`<section class="card"><h2>${ok} de ${all} no mês</h2><div class="cal">${c}</div><p class="hint">Toque em um dia para abrir</p></section>`
- +(ms.length?`<section class="card"><h2>Do mês</h2><div class="grow">${ms.map(i=>i.input==='check'?row(i,m):`<div class="row ${feito(i,m)?'on':''}"><b class="dot">${CK}</b><span>${esc(i.title)}<br><small>${mostrar(i,feito(i,m))} neste mês</small></span></div>`).join('')}</div></section>`+ms.map(i=>one(i,m)).join(''):m<inicio()?early('As metas mensais aparecem aqui a partir de janeiro.'):'')
+ +`<section class="card"><h2>${ui.quem==='casal'?'Nosso mês':'Meu mês'}</h2><div class="grow">${ms.length?`<p class="sub">Metas do mês</p>${ms.map(i=>row(i,m)).join('')}`:''}<p class="sub">${ui.quem==='casal'?'Nossas coisas':'Minhas coisas'}</p>${tarefasDe(ui.quem,mesAtual()).map(tarefa).join('')}${novo(mesAtual(),'Adicionar neste mês')}${agm.length?`<p class="sub">Agenda</p>${agm.map(a=>`<button class="item txt" data-a="open" data-d="${esc(a.quando)}"><span><b class="hora">${+a.quando.slice(8)}</b> ${esc(a.t)}</span>${quemE(a)||a.hora?`<small>${[a.hora?esc(a.hora):'',quemE(a)].filter(Boolean).join(', ')}</small>`:''}</button>`).join('')}`:''}${rot.length?`<p class="sub">Foco do mês</p>${rot.map(([a,b])=>`<p class="foco"><b>${esc(a)}</b><br>${esc(b)}</p>`).join('')}`:''}</div></section>`
+ +ms.map(i=>one(i,m)).join('')
  +`<section class="card"><h2>Diário do mês</h2><div class="grow">${ns.length?ns.map(n=>`<button class="row" data-a="open" data-d="${esc(n.date)}" data-n="1"><b>${+n.date.slice(8)}</b><span>${esc(n.text.slice(0,140))}</span></button>`).join(''):'<p class="how">As anotações de cada dia ficam reunidas aqui.</p>'}</div></section>`},
 gastos(){const k=mesGastos(),x=contasDoMes(k),mn=MES[+k.slice(5)-1],yk=Object.keys(meses).filter(z=>z.startsWith(k.slice(0,4))).sort();
  if(!x.m)return`<section class="card"><h2>${Object.keys(meses).length?'Sem contas neste mês':'Carregando os gastos...'}</h2><p class="how">${Object.keys(meses).length?'As contas de 2027 estão de janeiro a dezembro.':''}</p></section>`;

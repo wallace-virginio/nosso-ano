@@ -1,6 +1,7 @@
 // Tela de ajustes e formulários de metas, contas e entradas.
 import { $, esc, uid, hoje, valor, aviso, MES, SEM } from './util.js';
-import { metas, meses, config, pessoas, inicio, minhas, metaPorId, mesGastos, ui } from './estado.js';
+import { SUGESTOES } from './conteudo.js';
+import { metas, meses, tarefas, config, pessoas, inicio, minhas, metaPorId, mesGastos, ui } from './estado.js';
 import { salvar, pendentes } from './github.js';
 
 const FREQ = { dia: 'Todo dia ou em dias da semana', mes: 'Uma vez por mês', ano: 'Algumas vezes no ano' };
@@ -24,6 +25,8 @@ export function formMeta(m) {
   abrir(m.id ? 'Editar' : 'Nova meta ou hábito', `<form id="itf" data-i="${esc(m.id || '')}">
     <label>Nome<input id="f-t" required maxlength="90" value="${esc(m.title)}"></label>
     <label>Como fazer<input id="f-h" maxlength="240" value="${esc(m.how)}"></label>
+    <label>Passos, um por linha (opcional)<textarea id="f-p" rows="3" maxlength="600">${esc((m.passos || []).join('\n'))}</textarea></label>
+    <label>Horário (opcional)<input id="f-r" type="time" value="${esc(m.hora)}"></label>
     <label>De quem<select id="f-o">${opcoes(pessoas(), m.owner || ui.quem)}</select></label>
     <label>Quando<select id="f-f">${opcoes(FREQ, m.freq || 'dia')}</select></label>
     <label>Dias da semana (só para hábitos do dia)</label>
@@ -38,7 +41,7 @@ export function formMeta(m) {
 export function salvarMeta(id) {
   const { id: _, ...antes } = metaPorId(id) || {}, v = k => $(k)?.value.trim();
   const dias = [...document.querySelectorAll('#f-d [aria-pressed=true]')].map(b => +b.dataset.k);
-  const m = { ...antes, title: v('f-t'), how: v('f-h') || '', owner: v('f-o'), freq: v('f-f'), days: dias.length === 7 ? [] : dias, order: antes.order ?? metas.length + 1, from: antes.from || (hoje() > inicio() ? hoje() : inicio()) };
+  const m = { ...antes, title: v('f-t'), how: v('f-h') || '', hora: v('f-r') || '', passos: v('f-p').split('\n').map(p => p.trim()).filter(Boolean), owner: v('f-o'), freq: v('f-f'), days: dias.length === 7 ? [] : dias, order: antes.order ?? metas.length + 1, from: antes.from || (hoje() > inicio() ? hoje() : inicio()) };
   if (antes.input !== 'notas') {
     m.input = v('f-n'); m.target = valor(v('f-a')); m.unit = v('f-u') || '';
     if (m.freq === 'ano' && !m.target) return aviso('Meta do ano precisa de um alvo.');
@@ -47,6 +50,42 @@ export function salvarMeta(id) {
   salvar('metas', id || 'm-' + uid(), m);
   aviso('Salvo');
   ajustes();
+}
+
+/** Editar uma coisa avulsa, do dia ou do mês. */
+export function formTarefa(id) {
+  const t = tarefas.find(x => x.id === id);
+  if (!t) return;
+  const mes = t.quando.length === 7;
+  abrir('Editar', `<form id="tf" data-i="${esc(id)}">
+    <label>O que é<input id="tf-t" required maxlength="90" value="${esc(t.t)}"></label>
+    <label>Detalhes<textarea id="tf-d" rows="3" maxlength="600">${esc(t.det)}</textarea></label>
+    ${mes ? `<label>Mês<input id="tf-q" type="month" required value="${esc(t.quando)}"></label>` : `<label>Dia<input id="tf-q" type="date" required value="${esc(t.quando)}"></label><label>Horário (opcional)<input id="tf-h" type="time" value="${esc(t.hora)}"></label>`}
+    <label>De quem<select id="tf-o">${opcoes(pessoas(), t.owner)}</select></label>
+    <p style="margin-top:20px;display:flex;gap:8px;flex-wrap:wrap"><button class="go">Salvar</button><button type="button" data-a="repetir" data-i="${esc(id)}">Repetir sempre</button><button type="button" data-a="tdel" data-i="${esc(id)}">Apagar</button></p></form>`);
+}
+
+export function salvarTarefa(id) {
+  const { id: _, ...t } = tarefas.find(x => x.id === id), v = k => $(k)?.value.trim() || '', q = v('tf-q');
+  if (!/^\d{4}-\d\d(-\d\d)?$/.test(q)) return aviso('Escolha a data.');
+  salvar('tarefas', id, { ...t, t: v('tf-t'), det: v('tf-d'), hora: v('tf-h'), owner: v('tf-o'), quando: q });
+  fechar();
+  aviso('Salvo');
+}
+
+/** Transforma uma coisa avulsa ou uma sugestão em hábito do dia ou item de todo mês. */
+export function virarHabito({ t, det = '', hora = '', owner, mes, de }) {
+  salvar('metas', 'm-' + uid(), { owner, title: t, how: det, hora, passos: [], freq: mes ? 'mes' : 'dia', days: [], input: 'check', target: 0, unit: '', order: metas.length + 1, from: de });
+}
+
+export function sugestoes(quando) {
+  const mes = quando.length === 7, quem = ui.quem;
+  const areas = config.areas?.[quem] || Object.keys(SUGESTOES);
+  const tem = t => metas.some(m => m.owner === quem && m.title === t) || tarefas.some(x => x.owner === quem && x.quando === quando && x.t === t);
+  abrir('Sugestões', `<p>Para ${esc(pessoas()[quem])}. Adicione só ${mes ? 'neste mês' : 'neste dia'} ou deixe repetir.</p>${areas.filter(a => SUGESTOES[a]).map(a => {
+    const l = SUGESTOES[a].map((s, n) => [s, n]).filter(([s]) => (s[2] === 'mes') === mes);
+    return l.length ? `<h3>${esc(a)}</h3>${l.map(([s, n]) => `<div class="sug"><p><b>${esc(s[0])}</b><br>${esc(s[1])}</p>${tem(s[0]) ? '<p>Já adicionado</p>' : `<p class="chips"><button data-a="sug" data-g="${esc(a)}" data-n="${n}" data-q="${quando}">${mes ? 'Só este mês' : 'Só este dia'}</button><button data-a="sug" data-g="${esc(a)}" data-n="${n}" data-q="${quando}" data-r="1">${mes ? 'Todo mês' : 'Todo dia'}</button></p>`}</div>`).join('')}` : '';
+  }).join('')}`);
 }
 
 export function formConta(tipo, n) {

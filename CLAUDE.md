@@ -17,6 +17,7 @@ App "Nosso ano": metas, diário e gastos de um casal, usado em iPhones que podem
 |---|---|
 | `js/github.js` | Lê e grava os JSON pela API do GitHub, com fila offline e nova tentativa em conflito |
 | `js/estado.js` | Dados carregados, tela atual e cálculos |
+| `js/conteudo.js` | Roteiros que detalham os hábitos e catálogo de sugestões; só conteúdo genérico |
 | `js/telas.js` | HTML dos cartões: `dia`, `mes`, `ano`, `gastos` |
 | `js/ajustes.js` | Ajustes e formulários |
 | `js/app.js` | Toques, formulários, diário e início |
@@ -28,12 +29,14 @@ Os botões usam `data-a="nome"`, que chama `ACOES.nome` em `app.js`. Os formulá
 
 ## Dados
 
-Cada arquivo é um objeto `{ id: registro }`, exceto `config.json`.
+Cada arquivo é um objeto `{ id: registro }`, exceto `config.json`, que também guarda `roteiro` (foco de cada mês do casal) e `areas` (sugestões de cada pessoa).
 
-- `metas`: `owner`, `title`, `how`, `freq` (dia, mes, ano), `days` (0 domingo a 6 sábado), `input` (check, contar, valor, notas), `target`, `unit`, `from`, `to`, `start`
+- `metas`: `owner`, `title`, `how`, `freq` (dia, mes, ano), `days` (0 domingo a 6 sábado), `input` (check, contar, valor, notas), `target`, `unit`, `from`, `to`, `start`, `hora`, `passos` (lista) e `guia` (nt, jejum, devocional, economia, estudo), que liga o hábito a um roteiro de `conteudo.js`
 - `registros`: id `<meta>_<AAAA-MM-DD>`; metas do mês usam o dia 01. Metas do ano e notas usam id aleatório
 - `diario`: id `<pessoa>_<AAAA-MM-DD>`
 - `meses`: id `AAAA-MM`, com `entradas` e `contas` (`n` nome, `v` valor, `on` conta no total)
+- `tarefas`: coisas adicionadas por eles: `owner`, `quando` (`AAAA-MM-DD` no dia ou `AAAA-MM` no mês), `t` título, `det`, `hora`, `ok`
+- `agenda`: compromissos do Google, só leitura no app. Quem grava é `.github/workflows/agenda.yml` do repositório de dados, a partir dos endereços iCal secretos
 - `avulsos`: `n`, `v`, `who`, `cat`, `pg`, `date`
 
 Para salvar, chame sempre `salvar(arquivo, id, registro)`; `null` apaga. Não grave o arquivo inteiro de outro jeito, porque isso pode apagar o que o outro celular fez.
