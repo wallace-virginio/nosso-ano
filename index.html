@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Nosso ano</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nosso ano">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0c1f4a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body class="casal">
+<div id="app">
+  <header>
+    <nav id="who" aria-label="De quem"></nav>
+    <div id="when">
+      <button data-a="prev" aria-label="Anterior"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <b id="lbl"></b>
+      <button data-a="next" aria-label="Próximo"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+  </header>
+  <main id="feed" tabindex="-1"></main>
+  <nav id="tabs" aria-label="Telas"></nav>
+
+  <section id="edit" class="sheet" hidden aria-label="Ajustes">
+    <div><h2 id="etitle">Ajustes</h2><button data-a="close">Fechar</button></div>
+    <div class="grow" id="ebody"></div>
+  </section>
+
+  <section id="login" class="sheet" hidden aria-label="Entrar">
+    <div><h2>Entrar</h2></div>
+    <form id="lf" class="grow">
+      <p>Seus dados ficam em um repositório privado do GitHub. Este aparelho precisa de uma chave para abri-lo.</p>
+      <label>Dono do repositório<input id="l-o" required autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label>Repositório de dados<input id="l-r" required value="nosso-ano-dados" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label>Chave de acesso<input id="l-t" required type="password" autocomplete="off"></label>
+      <p id="lmsg" role="alert"></p>
+      <p><button class="go">Entrar</button></p>
+    </form>
+  </section>
+  <div id="toast" role="status" hidden></div>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
