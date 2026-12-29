@@ -103,15 +103,23 @@ export function titulo() {
   const d = data(ui.dia), S = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
   if (ui.tela === 'dia') return (ui.dia === hoje() ? 'Hoje, ' : S[d.getDay()] + ', ') + d.getDate() + ' de ' + MES[d.getMonth()];
   if (ui.tela === 'mes') return MES[d.getMonth()] + ' de ' + d.getFullYear();
-  if (ui.tela === 'gastos') return 'Gastos de ' + MES[+mesGastos().slice(5) - 1];
+  if (ui.tela === 'gastos') return 'Despesas de ' + MES[+mesGastos().slice(5) - 1];
   return String(ano());
 }
 export function andar(n) {
-  if (ui.tela === 'gastos' && ui.dia < inicio()) ui.dia = inicio();
+  if (ui.tela === 'gastos') {
+    const m = data(mesGastos() + '-01');
+    m.setMonth(m.getMonth() + n);
+    // Só anda para meses que têm contas cadastradas.
+    if (!meses[iso(m).slice(0, 7)]) return false;
+    ui.dia = iso(m);
+    return true;
+  }
   const d = data(ui.dia);
   if (ui.tela === 'dia') d.setDate(d.getDate() + n);
   else if (ui.tela === 'ano') d.setFullYear(ano() + n);
   else { d.setDate(1); d.setMonth(d.getMonth() + n); }
   ui.dia = iso(d);
   if (ui.tela === 'ano' && ui.dia < inicio()) ui.dia = inicio();
+  return true;
 }

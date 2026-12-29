@@ -5,13 +5,13 @@ import { ui, carregar, registros, diario, meses, tarefas, preparo, pessoas, cor,
 import { TELAS, ic } from './telas.js';
 import { CALENDARIO, rolagem, diaNovo } from './calendario.js';
 import { SUGESTOES } from './conteudo.js';
-import { abrir, ajustes, formTarefa, salvarTarefa, mostrarCampos, formPreparo, sugestoes, formMeta, salvarMeta, formMetaAno, salvarMetaAno, camposMeta, voltarMeta, formConta, salvarConta, fechar } from './ajustes.js';
+import { abrir, ajustes, formTarefa, salvarTarefa, mostrarCampos, formPreparo, sugestoes, formMeta, salvarMeta, formMetaAno, salvarMetaAno, camposMeta, voltarMeta, formConta, salvarConta, formAvulso, salvarAvulso, fechar } from './ajustes.js';
 
 const ABAS = {
   dia: ['Dia', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4'],
   mes: ['Mês', 'M4 4h16v16H4zM4 9h16M4 14.5h16M9.3 9v11M14.6 9v11'],
   ano: ['Ano', 'M5 21V4M5 5h13l-3 4 3 4H5'],
-  gastos: ['Gastos', 'M4 7h16v12H4zM4 7l11-3v3M15 13h1.5'],
+  gastos: ['Despesas', 'M4 7h16v12H4zM4 7l11-3v3M15 13h1.5'],
   ajustes: ['Ajustes', 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4']
 };
 
@@ -51,6 +51,19 @@ const marcar = (m, dia, v) => gh.salvar('registros', m.id + '_' + dia, v ? { ite
 const dataNoAno = () => (hoje().startsWith(ano()) ? hoje() : ui.dia.startsWith(ano()) ? ui.dia : inicio());
 function confirmar(el, texto) { if (el.dataset.ok) return true; el.dataset.ok = 1; el.textContent = texto; return false; }
 
+// Nas despesas, trocar de mês mantém a tela aberta e o que já foi digitado.
+function mudarPeriodo(n) {
+  guardarNota();
+  if (ui.tela !== 'gastos') { andar(n); return desenhar(false); }
+  if (!gh.temCopia()) return;
+  if (!andar(n)) return aviso('Não há contas cadastradas nesse mês.');
+  const f = $('feed'), y = f.scrollTop, campos = [...f.querySelectorAll('.avf input, .avf select')].map(c => [c.id, c.value]);
+  document.activeElement?.blur();
+  desenhar(false);
+  for (const [id, v] of campos) if ($(id)) $(id).value = v;
+  f.scrollTop = y;
+}
+
 const ACOES = {
   who(b) { guardarNota(); ui.quem = b.w; try { localStorage.setItem('nosso-ano:quem', b.w); } catch { /* segue sem lembrar */ } desenhar(false); },
   modo(b) { guardarNota(); ui.modo = b.v; try { localStorage.setItem('nosso-ano:modo', b.v); } catch { /* segue sem lembrar */ } desenhar(false); },
@@ -60,8 +73,8 @@ const ACOES = {
     abrir(a.t, `<p>${a.quando.split('-').reverse().join('/')}, ${a.hora ? esc(a.hora) + (a.fim ? ' às ' + esc(a.fim) : '') : 'dia todo'}</p>${a.local ? `<p style="margin-top:10px">${esc(a.local)}</p>` : ''}<p style="margin-top:10px">De ${esc(pessoas()[a.owner])}</p><p class="dica">Veio da Google Agenda. Para mudar ou apagar, use a Google Agenda.</p>`);
   },
   tab(b) { guardarNota(); if (b.v === 'ajustes') return ajustes(); ui.tela = b.v; desenhar(false); },
-  prev() { guardarNota(); andar(-1); desenhar(false); },
-  next() { guardarNota(); andar(1); desenhar(false); },
+  prev() { mudarPeriodo(-1); },
+  next() { mudarPeriodo(1); },
   start() { ui.dia = inicio(); desenhar(false); },
   open(b) { ui.tela = 'dia'; ui.dia = b.d; desenhar(false); if (b.n) $('feed').scrollTop = $('feed').scrollHeight; },
   tog(b) { const m = metaPorId(b.i), v = feito(m, b.d); if (m.input === 'valor' && !v) return aviso('Digite o valor na tela desta meta.'); ui.pop = m.id; marcar(m, b.d, v ? 0 : 1); },
@@ -90,7 +103,8 @@ const ACOES = {
   delg(b, el) { if (confirmar(el, 'Confirmar')) gh.salvar('registros', b.i, null); },
   conta(b) { const k = mesGastos(), m = meses[k]; gh.salvar('meses', k, { ...m, contas: m.contas.map((c, n) => (n === +b.n ? { ...c, on: !c.on } : c)) }); },
   omes(b) { ui.dia = b.d + '-01'; desenhar(false); },
-  delav(b, el) { if (confirmar(el, 'Confirmar')) gh.salvar('avulsos', b.i, null); },
+  delav(b, el) { if (confirmar(el, 'Toque de novo para apagar')) { gh.salvar('avulsos', b.i, null); fechar(); aviso('Apagado'); } },
+  eav(b) { formAvulso(b.i); },
   emoney(b) { formConta(b.t, b.n); },
   mdel(b, el) { if (confirmar(el, 'Toque de novo para apagar')) salvarConta(true); },
   entrar() { $('login').hidden = false; },
@@ -107,6 +121,14 @@ const FORMS = {
   maf: () => salvarMetaAno(),
   itf: f => salvarMeta(f.dataset.i),
   mf: () => salvarConta(false),
+  af: f => salvarAvulso(f.dataset.i),
+  en() {
+    const n = $('en-n').value.trim(), v = valor($('en-v').value), k = mesGastos(), todos = $('en-q').value === '2';
+    if (!n || !v) return aviso('Informe de onde veio e o valor.');
+    $('en-n').value = $('en-v').value = ''; document.activeElement.blur();
+    for (const z of Object.keys(meses).filter(z => z === k || (todos && z > k && z.slice(0, 4) === k.slice(0, 4)))) gh.salvar('meses', z, { ...meses[z], entradas: [...(meses[z].entradas || []), { n, v }] });
+    aviso('Entrada somada: ' + brl(v));
+  },
   tf: f => salvarTarefa(f.dataset.i),
   pf() {
     const itens = [...new Set($('pf-l').value.split('\n').map(x => x.trim()).filter(Boolean))].slice(0, 12);

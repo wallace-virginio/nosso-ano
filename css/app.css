@@ -70,10 +70,10 @@ textarea::placeholder,input::placeholder{color:inherit;opacity:.7}
 .stack3{display:flex;height:30px;border-radius:10px;overflow:hidden;gap:2px}.stack3 i{display:block;min-width:2px}
 .k1,.bar .k1{background:var(--k1)}.k2,.bar .k2{background:var(--k2)}.k3,.bar .k3{background:var(--k3)}
 .kv{display:flex;align-items:center;gap:10px;min-height:44px;font-size:18px;border-bottom:1px solid var(--lin)}
-.kv span{flex:1}.kv b{font-variant-numeric:tabular-nums;white-space:nowrap}.kv i{width:14px;height:14px;border-radius:4px;flex:none}
+button.kv{width:100%;padding:0;text-align:left}.kv svg{width:20px;height:20px;opacity:.8}.kv span{flex:1}.kv b{font-variant-numeric:tabular-nums;white-space:nowrap}.kv i{width:14px;height:14px;border-radius:4px;flex:none}
 .cta{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--lin)}
-.cta .dot{width:28px;height:28px}.cta button{padding:0;min-height:58px;flex:none}.cta .nm{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;text-align:left;padding:8px 0 8px 8px;font-size:17px}
-.cta .nm b{font-variant-numeric:tabular-nums}.cta .nm .bar{grid-column:1/-1;height:7px}.cta .bar i{background:var(--k1)}.off .nm{opacity:.62}.off .bar i{background:currentColor}
+.cta .dot{width:28px;height:28px}.cta button{padding:0;min-height:58px;flex:none}.cta .nm{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto 20px;gap:5px 10px;align-items:center;text-align:left;padding:8px 0 8px 8px;font-size:17px}
+.cta .nm svg{width:20px;height:20px;opacity:.8}.cta .nm small{font-size:14px;opacity:.85}.cta .nm b{font-variant-numeric:tabular-nums}.cta .nm .bar{grid-column:1/-1;height:7px}.cta .bar i{background:var(--k1)}.off .nm{opacity:.62}.off .bar i{background:currentColor}
 .yr{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:40px;padding:0;text-align:left;font-size:16px}.yr .bar{height:16px;background:none}.yr b{font-variant-numeric:tabular-nums}
 .sub{font-size:20px;font-weight:700;margin:20px 0 2px}
 .avf{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}.avf>*{width:100%}.avf input,.avf select{height:50px;border:0;border-radius:14px;padding:0 12px;background:var(--vel);font-size:16px}

@@ -1,7 +1,8 @@
 // Tela de ajustes e formulários de metas, contas e entradas.
 import { $, esc, uid, hoje, data, iso, valor, aviso, MES, SEM } from './util.js';
 import { SUGESTOES } from './conteudo.js';
-import { metas, meses, tarefas, config, pessoas, inicio, minhas, metaPorId, mesGastos, ocorre, choque, itensPreparo, ano, ui } from './estado.js';
+import { CATEGORIAS, PAGAMENTOS } from './telas.js';
+import { metas, meses, avulsos, tarefas, config, pessoas, inicio, minhas, metaPorId, mesGastos, ocorre, choque, itensPreparo, ano, ui } from './estado.js';
 import { salvar, pendentes } from './github.js';
 
 const FREQ = { dia: 'Todo dia ou em dias da semana', mes: 'Uma vez por mês', ano: 'Algumas vezes no ano' };
@@ -185,4 +186,29 @@ export function salvarConta(apagar) {
   }
   fechar();
   aviso(apagar ? 'Apagado' : 'Salvo');
+}
+
+/** Tela para mudar ou apagar um gasto avulso já lançado. */
+export function formAvulso(id) {
+  const a = avulsos.find(x => x.id === id);
+  if (!a) return;
+  const lista = (l, v) => opcoes(Object.fromEntries(l.map(x => [x, x])), v), y = String(a.date).slice(0, 4);
+  abrir('Editar gasto', `<form id="af" data-i="${esc(id)}">
+    <label>O que foi<input id="af-n" placeholder="Ex.: Farmácia" required maxlength="60" value="${esc(a.n)}"></label>
+    <label>Valor em reais<input id="af-v" placeholder="Ex.: 45,90" required inputmode="decimal" value="${(+a.v).toFixed(2).replace('.', ',')}"></label>
+    <label>Dia<input id="af-d" type="date" required min="${y}-01-01" max="${y}-12-31" value="${esc(a.date)}"></label>
+    <label>Forma de pagamento<select id="af-p">${lista(PAGAMENTOS, a.pg || PAGAMENTOS[0])}</select></label>
+    <label>Categoria<select id="af-c">${lista(CATEGORIAS, a.cat || 'Outros')}</select></label>
+    <label>De quem<select id="af-w">${opcoes(pessoas(), a.who)}</select></label>
+    <p class="acoes"><button class="go">Salvar</button><button type="button" data-a="delav" data-i="${esc(id)}">Apagar</button></p></form>`);
+}
+
+export function salvarAvulso(id) {
+  const { id: _, ...antes } = avulsos.find(x => x.id === id) || {}, n = $('af-n').value.trim(), v = valor($('af-v').value), date = $('af-d').value;
+  if (!antes.date) { fechar(); return aviso('Esse gasto já foi apagado.'); }
+  if (!n || !v) return aviso('Informe o que foi e o valor.');
+  if (!date) return aviso('Escolha o dia.');
+  salvar('avulsos', id, { ...antes, n, v, date, pg: $('af-p').value, cat: $('af-c').value, who: $('af-w').value });
+  fechar();
+  aviso('Salvo');
 }
